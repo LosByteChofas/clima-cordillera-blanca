@@ -37,27 +37,100 @@ RAIZ = APP.parent                                # raíz del repositorio
 # ---------------------------------------------------------------------------
 # 1. TU MODELO VA AQUÍ
 # ---------------------------------------------------------------------------
-def predecir(Xw, static):
+def _unpack_fno(ck):
+    st = ck["estado"]
+    if not ck.get("fp16"):
+        return st
+    out = {}
+    for k, v in st.items():
+        if v.ndim > 0 and v.shape[-1] == 2 and ("spec.w1" in k or "spec.w2" in k):
+            import torch
+            out[k] = torch.view_as_complex(v.float().contiguous())
+        elif hasattr(v, "is_floating_point") and v.is_floating_point():
+            out[k] = v.float()
+        else:
+            out[k] = v
+    return out
+
+
+def predecir(Xw, static, times=None):
     """
     Entrada:
       Xw     : (N, 3, 17, 13, 4) ventanas [t-2, t-1, t] del GFS, en unidades físicas
                (RH %, T K, U m/s, V m/s). Fila 0 = norte.
       static : contenido de static.npz (dem, wrf_lats, wrf_lons, ...)
+      times  : opcional, secuencia de timestamps 'YYYYMMDDHH' UTC.
     Salida:
       Y      : (N, 70, 35, 4) mapas a 3 km, mismas unidades. FILA 0 = SUR (como en Kaggle).
-
-    Reemplaza este cuerpo por tu modelo. Ejemplo con PyTorch:
-        modelo = MiRed(); modelo.load_state_dict(torch.load("models/mi_modelo.pt"))
-        Xn = normalizar(Xw)            # igual que en tu entrenamiento
-        Y = desnormalizar(modelo(Xn))  # (N, 70, 35, 4)
     """
-    # --- MODELO DE RELLENO (no usar en la entrega) ---
-    Xt = Xw[:, -1]                                        # solo la hora t
-    Y = _interpolar_a_wrf(Xt, static["wrf_lats"], static["wrf_lons"])
-    dem = static["dem"].astype(np.float32)
-    dem_suave = _suavizar(dem, k=9)                       # relieve "visto" a baja resolución
-    Y[..., 1] -= 0.0065 * (dem - dem_suave)               # T baja ~6.5 °C por km extra de altura
-    return Y
+    import glob, sys
+    import torch
+
+    train_dir = str(RAIZ / "train")
+    if train_dir not in sys.path:
+        sys.path.insert(0, train_dir)
+
+    from cnn_inferencia import cargar_cnn, construir, ordenar_checkpoints, constantes_comunes
+    from phys_atten_3km import PhysAttenNet, build_static_tensors as build_st_phys
+    from synoptic_film_3km import SynopticFiLMNet, build_static_tensors as build_st_syn
+    from spectral_fno_3km import SpectralSynopticNet, build_static_tensors as build_st_fno
+
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    models_dir = RAIZ / "models"
+    hs = np.array([int(str(t)[-2:]) for t in times], dtype=np.int64) if times is not None else np.zeros(len(Xw), dtype=np.int64)
+
+    with torch.no_grad():
+        xb_raw = torch.as_tensor(Xw, dtype=torch.float32, device=dev)
+        hb = torch.as_tensor(hs, dtype=torch.long, device=dev)
+
+        # 1. Ensamble 12-CNN
+        rutas_cnn = sorted(glob.glob(str(models_dir / "ensamble" / "*.pt")))
+        cks = [cargar_cnn(r) for r in rutas_cnn]
+        _, cks = ordenar_checkpoints(rutas_cnn, cks)
+        lo_cnn, hi_cnn = constantes_comunes(cks, rutas_cnn)
+        p_cnn = []
+        for c in cks:
+            net = construir(c).to(dev)
+            xn = (xb_raw - c["mu_x"].to(dev)) / c["sd_x"].to(dev).clamp_min(1e-6)
+            p_cnn.append((net(xn, hb) * c["asd"].to(dev) + c["clim"].to(dev)[hb]).cpu().numpy())
+        P_cnn12 = np.mean(p_cnn, axis=0)
+
+        # 2. PhysAttenNet (3 semillas)
+        g, t, s = build_st_phys(static)
+        p_phys = []
+        for r in sorted(glob.glob(str(models_dir / "physatten_final_s*.pt"))):
+            ck = torch.load(r, map_location=dev, weights_only=True)
+            net = PhysAttenNet(g, t, s, width=ck["width"], drop=0.0).to(dev)
+            net.load_state_dict(ck["estado"]); net.eval()
+            p_phys.append(net(xb_raw, hb).cpu().numpy())
+        P_phys = np.mean(p_phys, axis=0)
+
+        # 3. SynopticFiLMNet (3 semillas)
+        g, t, s = build_st_syn(static)
+        p_syn = []
+        for r in sorted(glob.glob(str(models_dir / "synfilm_final_s*.pt"))):
+            ck = torch.load(r, map_location=dev, weights_only=True)
+            net = SynopticFiLMNet(g, t, s, width=ck["width"], syn_dim=ck["syn_dim"], drop=0.0).to(dev)
+            net.load_state_dict(ck["estado"]); net.eval()
+            p_syn.append(net(xb_raw, hb).cpu().numpy())
+        P_syn = np.mean(p_syn, axis=0)
+
+        # 4. SpectralFNO-FiLMNet (5 semillas)
+        g, t, s = build_st_fno(static)
+        p_fno = []
+        for r in sorted(glob.glob(str(models_dir / "fno_final_s*.pt"))):
+            ck = torch.load(r, map_location=dev, weights_only=True)
+            net = SpectralSynopticNet(g, t, s, width=ck["width"], syn_dim=ck["syn_dim"], drop=0.0).to(dev)
+            net.load_state_dict(_unpack_fno(ck)); net.eval()
+            p_fno.append(net(xb_raw, hb).cpu().numpy())
+        P_fno = np.mean(p_fno, axis=0)
+
+    w_cnn  = np.array([0.26, 0.22, 0.20, 0.22], dtype=np.float32).reshape(1, 1, 1, 4)
+    w_phys = np.array([0.18, 0.28, 0.28, 0.26], dtype=np.float32).reshape(1, 1, 1, 4)
+    w_syn  = np.array([0.24, 0.24, 0.20, 0.26], dtype=np.float32).reshape(1, 1, 1, 4)
+    w_fno  = np.array([0.32, 0.26, 0.32, 0.26], dtype=np.float32).reshape(1, 1, 1, 4)
+    P_blend = w_cnn * P_cnn12 + w_phys * P_phys + w_syn * P_syn + w_fno * P_fno
+    return np.clip(P_blend, lo_cnn, hi_cnn).astype(np.float32)
 
 
 # ---------------------------------------------------------------------------
@@ -140,7 +213,7 @@ def main():
     else:
         X, times = get_gfs_forecast(forecast_hours=a.horas, cache_path=str(APP / "gfs_cache.npz"))
     Xw, times = make_windows(X, times)
-    Y = predecir(Xw, static)
+    Y = predecir(Xw, static, times=times)
     assert Y.shape[1:] == (70, 35, 4), f"predecir() debe devolver (N, 70, 35, 4), devolvió {Y.shape}"
 
     tmin, hora_min, helada = alerta_heladas(Y, times)
