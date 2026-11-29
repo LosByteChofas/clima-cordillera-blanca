@@ -2,7 +2,10 @@
 data/*
 !data/README.md
 *.npz
+*.npy
 *.csv
+!train/v4/experiment_log.csv
+train/v4/ctrl_out/
 
 # Caché del GFS y salidas del producto
 gfs_cache.npz
