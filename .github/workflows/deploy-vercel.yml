@@ -35,31 +35,19 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Strip git metadata for Vercel Hobby compatibility
-        if: steps.check.outputs.ready == 'true'
-        run: rm -rf .git
-
       - name: Install Vercel CLI
         if: steps.check.outputs.ready == 'true'
         run: npm install --global vercel@latest
 
-      - name: Pull Vercel environment
+      - name: Deploy static bundle to Vercel
         if: steps.check.outputs.ready == 'true'
         env:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
-
-      - name: Build static bundle
-        if: steps.check.outputs.ready == 'true'
-        env:
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
-
-      - name: Deploy prebuilt to Vercel
-        if: steps.check.outputs.ready == 'true'
-        env:
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+        run: |
+          mkdir -p /tmp/vercel-stage/app
+          cp -r app/static /tmp/vercel-stage/app/static
+          cp vercel.json /tmp/vercel-stage/vercel.json
+          cp .vercelignore /tmp/vercel-stage/.vercelignore
+          cd /tmp/vercel-stage
+          vercel deploy --prod --yes --token=${{ secrets.VERCEL_TOKEN }}
