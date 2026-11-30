@@ -27,6 +27,7 @@ from train.v4.train_flat_dilated import build_flat_dilated
 from train.v4.train_resunet import build_resunet
 from train.v4.train_spectral_uno import build_spectral_uno
 from train.v4.train_st_daynet import build_st_daynet, group_into_day_tensors
+from train.v4.train_swin_spectral import build_swin_spectral
 
 
 def _instantiate_model(arch, cfg, grid, static_norm):
@@ -36,6 +37,8 @@ def _instantiate_model(arch, cfg, grid, static_norm):
         return build_convnext_unet(cfg, grid, static_norm)
     if arch == 'SpectralUNO':
         return build_spectral_uno(cfg, grid, static_norm)
+    if arch == 'SwinSpectralResUNet':
+        return build_swin_spectral(cfg, grid, static_norm)
     if arch == 'FullDaySTUNet':
         return build_st_daynet(cfg, grid, static_norm)
     if arch == 'FlatPhysDilatedNet':
