@@ -1,0 +1,24 @@
+# Excluir todo lo pesado/Python para desplegar únicamente app/static/ + vercel.json
+.venv/
+venv/
+.git/
+.github/
+data/
+models/
+train/
+*.npz
+*.npy
+*.csv
+*.pt
+*.ipynb
+*.md
+requirements.txt
+app/main.py
+app/motor_clima.py
+app/gfs_forecast.py
+app/export_snapshot.py
+app/ejemplo_producto.py
+app/salidas/
+app/__pycache__/
+dist_vercel/
+.vercel/
