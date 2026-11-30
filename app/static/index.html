@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>ChacraClima 3K · Microclima Agrícola Cordillera Blanca</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Instrument Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="26" height="26" fill="none">
+            <rect width="32" height="32" rx="7" fill="#1B5E3A"/>
+            <path d="M5 23L12.5 11L17 17.5L20.5 12.5L27 23H5Z" stroke="#F4F3EE" stroke-width="1.8" stroke-linejoin="round"/>
+            <circle cx="22.5" cy="8.5" r="2" stroke="#A7F3D0" stroke-width="1.5"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-title-row">
+            <h1 class="brand-title">ChacraClima 3K</h1>
+            <span class="team-tag">Los ByteChofas</span>
+          </div>
+          <p id="brand-sub" class="brand-sub">Microclima Agrícola · Cordillera Blanca</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div id="conn-pill" class="status-pill status-online" title="Estado de sincronización y caché local">
+          <span class="dot"></span>
+          <span id="conn-label" class="mono">Sincronizado · Offline listo</span>
+        </div>
+
+        <div class="model-pill mono" id="model-pill" title="Mismo ensamble que submission_v5_v3 en Kaggle">
+          v5_v3 · 54 redes · LB 0.51879
+        </div>
+
+        <div class="lang-switch" role="group" aria-label="Idioma">
+          <button id="btn-lang-es" class="lang-btn active" data-lang="es" type="button">ES</button>
+          <button id="btn-lang-qu" class="lang-btn" data-lang="qu" type="button">QUE (Áncash)</button>
+        </div>
+
+        <button id="btn-install" class="btn-outline hidden" type="button">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="M10 3v10m0 0l-3.5-3.5M10 13l3.5-3.5M4 16h12" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span id="lbl-install">Instalar App</span>
+        </button>
+
+        <button id="btn-refresh" class="btn-primary" type="button">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="M16 10a6 6 0 11-1.76-4.24M16 4v3.5h-3.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span id="lbl-refresh">Actualizar GFS</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- District & Elevation Quick-Tap Strip -->
+    <section class="zone-strip-wrap" aria-label="Distritos de Cordillera Blanca">
+      <div class="strip-meta">
+        <span id="lbl-zones-title" class="kicker">PARCELAS Y DISTRITOS (GRILLA 3 KM)</span>
+        <span id="lbl-zones-hint" class="strip-hint">Toca un distrito o haz clic directo en el mapa para inspeccionar su celda de 3 km</span>
+      </div>
+      <div id="zone-strip" class="zone-strip"></div>
+    </section>
+
+    <!-- Main Asymmetric Bento Grid -->
+    <main class="bento-grid">
+      <!-- Left Primary Column: Cartographic 3 km Map + 27 km vs 3 km Layer Comparator -->
+      <section class="card card-map" aria-label="Mapa microclimático interactivo">
+        <div class="card-head">
+          <div>
+            <span id="lbl-map-kicker" class="kicker">MAPA MICROCLIMÁTICO 70×35 (3 KM)</span>
+            <h2 id="lbl-map-title" class="card-title">Distribución espacial · <span id="map-time-label" class="mono">Mínima 48 h</span></h2>
+          </div>
+
+          <div class="map-controls">
+            <div class="seg-group" id="layer-seg" role="group" aria-label="Capa espacial">
+              <button class="seg-btn active" data-layer="ia" type="button">IA 3 km</button>
+              <button class="seg-btn" data-layer="gfs" type="button">GFS 27 km</button>
+              <button class="seg-btn" data-layer="diff" type="button">IA − GFS</button>
+              <button class="seg-btn" data-layer="dem" type="button">Relieve DEM</button>
+            </div>
+            <select id="var-select" class="select-clean" aria-label="Variable meteorológica">
+              <option value="tmin">Temperatura (°C)</option>
+              <option value="wind">Viento máx. (m/s)</option>
+              <option value="rh">Humedad RH (%)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="map-stage">
+          <div id="climate-map" class="leaflet-host"></div>
+
+          <!-- Floating Legend + Coverage KPIs inside map frame -->
+          <div class="map-hud-bottom">
+            <div class="legend-card">
+              <div class="legend-labels mono">
+                <span id="leg-min">-4 °C</span>
+                <span id="leg-title">Temp. mínima 48h</span>
+                <span id="leg-max">+22 °C</span>
+              </div>
+              <div id="legend-bar" class="legend-bar"></div>
+            </div>
+
+            <div class="coverage-card">
+              <div class="cov-item">
+                <span id="lbl-cov-ia" class="cov-lbl">Territorio ≤ 0 °C (IA 3 km)</span>
+                <strong id="cov-ia-val" class="mono cov-val">--%</strong>
+              </div>
+              <div class="cov-divider"></div>
+              <div class="cov-item">
+                <span id="lbl-cov-gfs" class="cov-lbl">Detectado por GFS 27 km</span>
+                <strong id="cov-gfs-val" class="mono cov-val">--%</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hour scrubber for map -->
+        <div class="map-scrubber">
+          <button id="btn-map-agg" class="chip-btn active" type="button">Resumen 48h</button>
+          <input id="hour-slider" type="range" min="0" max="47" value="0" aria-label="Seleccionar hora del pronóstico" />
+          <span id="slider-readout" class="mono slider-readout">Todas las 48 h</span>
+        </div>
+      </section>
+
+      <!-- Right Column: Selected Location Hero + Agronomic Alerts + WhatsApp -->
+      <section class="stack-right">
+        <!-- Parcel Hero + Physical 27km vs 3km Comparator -->
+        <article class="card card-hero">
+          <div class="hero-top">
+            <div>
+              <span id="lbl-parcel-kicker" class="kicker">PARCELA SELECCIONADA</span>
+              <h2 id="loc-name" class="hero-loc">Huaraz (Valle)</h2>
+              <p id="loc-crops" class="hero-crops">Papa, maíz amiláceo, hortalizas</p>
+            </div>
+            <div class="elev-badge">
+              <span class="elev-num mono" id="loc-elev">3,187 m</span>
+              <span class="elev-coords mono" id="loc-coords">-9.536°, -77.541°</span>
+            </div>
+          </div>
+
+          <div class="comparator-box">
+            <div class="cmp-col cmp-ia">
+              <span id="lbl-cmp-ia" class="cmp-tag">NUESTRA IA 3 KM</span>
+              <div class="cmp-val mono" id="cmp-ia-tmin">-- °C</div>
+              <span class="cmp-sub mono" id="cmp-ia-time">Mínima el --</span>
+            </div>
+
+            <div class="cmp-delta">
+              <span id="lbl-cmp-delta" class="delta-kicker">CORRECCIÓN FÍSICA</span>
+              <div class="delta-pill mono" id="cmp-delta-val">-- °C</div>
+              <span id="lbl-cmp-sub" class="delta-sub">vs. GFS global</span>
+            </div>
+
+            <div class="cmp-col cmp-gfs">
+              <span id="lbl-cmp-gfs" class="cmp-tag">GFS GLOBAL 27 KM</span>
+              <div class="cmp-val mono muted-val" id="cmp-gfs-tmin">-- °C</div>
+              <span class="cmp-sub mono" id="cmp-gfs-frost">Horas ≤0°C: -- vs --</span>
+            </div>
+          </div>
+
+          <div class="micro-telemetry mono">
+            <div><span id="lbl-now-t">Ahora:</span> <strong id="now-t">-- °C</strong></div>
+            <div><span>RH:</span> <strong id="now-rh">--%</strong></div>
+            <div><span id="lbl-now-wind">Viento:</span> <strong id="now-wind">-- m/s</strong></div>
+            <div><span>VPD:</span> <strong id="now-vpd">-- kPa</strong></div>
+          </div>
+        </article>
+
+        <!-- 3 Agronomic Decision Cards -->
+        <div class="alerts-stack">
+          <article id="card-frost" class="card alert-card alert-green">
+            <div class="alert-head">
+              <div class="alert-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9">
+                  <path d="M12 2v20M4.93 7l14.14 10M19.07 7L4.93 17" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div class="alert-title-wrap">
+                <h3 id="frost-title">Riesgo de Helada</h3>
+                <span id="frost-badge" class="badge-level">VERDE</span>
+              </div>
+              <span id="frost-stat" class="alert-stat mono">-- °C</span>
+            </div>
+            <p id="frost-msg" class="alert-msg">Cargando diagnóstico microclimático...</p>
+            <div id="frost-detail" class="alert-detail mono">Viento en mínima: -- m/s · RH: --%</div>
+          </article>
+
+          <article id="card-spray" class="card alert-card alert-green">
+            <div class="alert-head">
+              <div class="alert-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9">
+                  <path d="M3 12h11a3 3 0 10-3-3M3 16h15a2.5 2.5 0 11-2.5 2.5" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div class="alert-title-wrap">
+                <h3 id="spray-title">Ventana de Fumigación</h3>
+                <span id="spray-badge" class="badge-level">ÓPTIMA</span>
+              </div>
+              <span id="spray-stat" class="alert-stat mono">-- h</span>
+            </div>
+            <p id="spray-msg" class="alert-msg">Evaluando deriva de viento y evaporación...</p>
+            <div id="spray-detail" class="alert-detail mono">Mejor franja: --</div>
+          </article>
+
+          <article id="card-irr" class="card alert-card alert-green">
+            <div class="alert-head">
+              <div class="alert-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9">
+                  <path d="M12 3s6 6.5 6 11a6 6 0 11-12 0c0-4.5 6-11 6-11z" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div class="alert-title-wrap">
+                <h3 id="irr-title">Riego y Estrés Hídrico</h3>
+                <span id="irr-badge" class="badge-level">ESTABLE</span>
+              </div>
+              <span id="irr-stat" class="alert-stat mono">-- kPa</span>
+            </div>
+            <p id="irr-msg" class="alert-msg">Calculando déficit de presión de vapor (VPD)...</p>
+            <div id="irr-detail" class="alert-detail mono">VPD medio 48h: -- kPa</div>
+          </article>
+        </div>
+
+        <!-- WhatsApp / SMS + Physical Explanation Toolbar -->
+        <article class="card card-actions">
+          <button id="btn-copy-wa" class="btn-wa" type="button">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M7 3h9a1 1 0 011 1v10a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1z"/>
+              <path d="M4 7H3a1 1 0 00-1 1v9a1 1 0 001 1h9a1 1 0 001-1v-1" stroke-linecap="round"/>
+            </svg>
+            <span id="lbl-copy-wa">Copiar alerta para WhatsApp / Junta de Regantes</span>
+          </button>
+
+          <details class="physics-drawer">
+            <summary id="lbl-physics-summary">¿Por qué nuestra IA 3 km corrige al GFS 27 km aquí?</summary>
+            <p id="physics-explain" class="physics-body">
+              El modelo global GFS promedia bloques de 27 km, mezclando el fondo del valle con picos nevados o laderas más bajas. Nuestro ensamble físico <strong>v5_v3</strong> (54 redes + especialista 00 UTC) integra 14 variables de relieve esférico (pendiente, curvatura, TPI), proyección del viento sobre ladera y déficit de presión de vapor (VPD) para estimar el microclima exacto de cada celda de 3 km.
+            </p>
+          </details>
+        </article>
+      </section>
+
+      <!-- Bottom Left: 48h Evolution Chart -->
+      <section class="card card-chart" aria-label="Pronóstico horario 48 horas">
+        <div class="card-head">
+          <div>
+            <span id="lbl-chart-kicker" class="kicker">EVOLUCIÓN HORARIA (HORA DE LIMA)</span>
+            <h2 id="lbl-chart-title" class="card-title">Comparativa 48 h · IA 3 km vs. GFS 27 km</h2>
+          </div>
+          <div class="seg-group" id="chart-seg" role="group" aria-label="Métrica gráfica">
+            <button class="seg-btn active" data-metric="temp" type="button">Temperatura</button>
+            <button class="seg-btn" data-metric="wind" type="button">Viento</button>
+            <button class="seg-btn" data-metric="rh" type="button">Humedad + Rocío</button>
+            <button class="seg-btn" data-metric="vpd" type="button">VPD</button>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="hourly-chart"></canvas>
+        </div>
+      </section>
+
+      <!-- Bottom Right: Key Windows & Offline Sync Telemetry -->
+      <section class="card card-table" aria-label="Resumen de ventanas críticas">
+        <div class="card-head-compact">
+          <div>
+            <span id="lbl-win-kicker" class="kicker">BITÁCORA DE CAMPO (48 H)</span>
+            <h2 id="lbl-win-title" class="card-title">Franjas críticas y estado offline</h2>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="mini-table">
+            <thead>
+              <tr>
+                <th id="th-time">Hora Lima</th>
+                <th id="th-ia">IA 3 km</th>
+                <th id="th-gfs">GFS 27 km</th>
+                <th id="th-wind">Viento / RH</th>
+                <th id="th-act">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="critical-tbody"></tbody>
+          </table>
+        </div>
+        <div class="footer-meta mono" id="footer-meta">
+          Último cálculo: -- · Hardware: --
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" crossorigin=""></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
