@@ -221,6 +221,7 @@ if __name__ == '__main__':
     ap.add_argument('--drop_path', type=float, default=0.08)
     ap.add_argument('--drop2d', type=float, default=0.10)
     ap.add_argument('--no_dual_head', action='store_true')
+    ap.add_argument('--feat_version', default='v4', choices=['v4', 'v6'])
     ap.add_argument('--amp', action='store_true')
     ap.add_argument('--save_oof', action='store_true')
     ap.add_argument('--save_ckpt', action='store_true')
@@ -233,6 +234,7 @@ if __name__ == '__main__':
         causal_mode=args.causal,
         base_mode=args.base_mode,
         compact_feats=True,
+        feat_version=args.feat_version,
         data_dir=os.path.join(RAIZ, 'data'),
     )
     model_cfg = dict(
