@@ -111,6 +111,7 @@ def run_00utc_specialist(
     drop=0.12,
     ema_decay=0.985,
     name='spec00',
+    feat_version='v4',
     save_oof=False,
     save_ckpt=False,
     data_dir='data',
@@ -124,11 +125,22 @@ def run_00utc_specialist(
 
     t0 = time.time()
     X_tr, Y_tr, ts_tr, _, _, st = load_raw_data(data_dir)
-    sfeat = build_static_features(st)
+    if feat_version in ('v8', 'v8_cross'):
+        from train.v4.features_v8 import assemble_features_v8, build_static_features_v8
+        sfeat = build_static_features_v8(st)
+        _intra = (feat_version == 'v8')
+        asm_fn = lambda *a, **kw: assemble_features_v8(*a, intra_day=_intra, **kw)
+    elif feat_version == 'v6':
+        from train.v4.features_v6 import assemble_features_v6, build_static_features_v6
+        sfeat = build_static_features_v6(st)
+        asm_fn = assemble_features_v6
+    else:
+        sfeat = build_static_features(st)
+        asm_fn = assemble_features_for_split
     tr_mask, va_mask, lim = get_split_masks(ts_tr, split)
 
-    feats_tr = assemble_features_for_split(X_tr, ts_tr, sfeat, st, offsets=offsets, limite=lim, causal_mode=causal_mode)
-    feats_ev = feats_tr if split == 'full' else assemble_features_for_split(X_tr, ts_tr, sfeat, st, offsets=offsets, limite=None, causal_mode=causal_mode)
+    feats_tr = asm_fn(X_tr, ts_tr, sfeat, st, offsets=offsets, limite=lim, causal_mode=causal_mode)
+    feats_ev = feats_tr if split == 'full' else asm_fn(X_tr, ts_tr, sfeat, st, offsets=offsets, limite=None, causal_mode=causal_mode)
 
     tr_00 = tr_mask & (feats_tr['hours_utc'] == 0)
     va_00 = va_mask & (feats_ev['hours_utc'] == 0)
@@ -240,6 +252,8 @@ def run_00utc_specialist(
                 offsets=list(offsets),
                 causal_mode=bool(causal_mode),
                 base_mode=base_mode,
+                feat_version=feat_version,
+                compact_feats=True,
             ),
             'norm': dict(c_mu=c_mu, c_sd=c_sd, f_mu=f_mu, f_sd=f_sd),
             'bias00': bias00,
@@ -259,6 +273,7 @@ if __name__ == '__main__':
     ap.add_argument('--bloque', default='dev')
     ap.add_argument('--semilla', type=int, default=0)
     ap.add_argument('--base_mode', default='bias00', choices=['bias00', 'ridge'])
+    ap.add_argument('--feat_version', default='v4', choices=['v4', 'v6', 'v8', 'v8_cross'])
     ap.add_argument('--causal', action='store_true')
     ap.add_argument('--epochs', type=int, default=80)
     ap.add_argument('--save_oof', action='store_true')
@@ -271,6 +286,7 @@ if __name__ == '__main__':
         causal_mode=args.causal,
         epochs=args.epochs,
         name=args.nombre,
+        feat_version=args.feat_version,
         save_oof=args.save_oof,
         save_ckpt=args.save_ckpt,
         data_dir=os.path.join(RAIZ, 'data'),
