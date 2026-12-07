@@ -8,21 +8,24 @@
 
 ## 1. ¿Qué modelo o arquitectura usaron?
 
-Construimos un **ensamble heterogéneo de 4 familias de arquitecturas físicas** (`24` checkpoints en total) entrenado estrictamente con los datos oficiales (`train.npz`, `static.npz`) y ventana causal `[t-2, t-1, t]`:
+Construimos un **ensamble multifamilia físicamente guiado (`v15_final`)** entrenado estrictamente con los datos oficiales (`train.npz`, `static.npz`), integrando arquitecturas ortogonales de última generación sobre features físicas sin *drift* estacional (`v6 → v8_cross → v9`):
 
-1. **Ensamble Base 12-CNN (`RedCNN`):** 12 redes convolucionales residuales ($w=128$, 6 con codificación horaria seno/coseno y 6 one-hot) que predicen anomalías respecto a la climatología horaria del WRF.
-2. **`PhysAttenNet` (3 semillas):** Convoluciones dilatadas multiescala ($d=1,2,4$) + **Self-Attention espacial global** sobre tokens $35 \times 17$ + cabezas separadas para termodinámica (`RH, T`) y dinámica (`U, V`), con residual físico directo del GFS, forzamiento orográfico ($\vec{v}\cdot\nabla\text{DEM}$), ponderación por recencia y EMA.
-3. **`SynopticFiLMNet` (3 semillas):** Arquitectura dual-escala que codifica primero la **grilla sinóptica completa `17×13` del GFS** (`Conv3d` + Self-Attention sobre los 221 nodos) antes de proyectar a `70×35`, con **condicionamiento FiLM por hora UTC** ($\gamma(h), \beta(h)$) para separar `00 UTC` de `03–21 UTC`.
-4. **`SpectralFNO-FiLMNet` (5 semillas, 12 épocas óptimas):** **Fourier Neural Operator 2D (`rfft2`/`irfft2`)** combinado con convoluciones locales, rama sinóptica y FiLM, optimizado con pérdida directa de la métrica de competencia.
-5. **Ancla causal `modelo_v3`:** U-Net causal sobre residual lineal por píxel (8% de peso).
+1. **Especialistas Físicos `v15` (`features_v9` — advección PDE exacta del WRF, ciclo diurno ±12h/±24h, Sky-View Factor, profundidad de valle, barreras upwind y Froude):**
+   - **`ThermoSpecialistNet` y `ThermoDewNet`:** predicen $(T_d, T)$ y derivan la humedad relativa (`RH`) de forma diferenciable vía **Magnus-Tetens**.
+   - **`WindSpecialistNet` y `WindFlowNet`:** predicen residuales de viento rotados al eje de la Cordillera Blanca (`32°`) con pérdida vectorial y de gradientes espaciales.
+   - **`FullDay3DPhysNet` (Wind y Thermo):** red 3D espaciotemporal real (`Conv3d` + *Temporal Transformer* sobre las 24h del día aislando el reinicio de `00 UTC`).
+   - **Especialistas *Direct-Causal* (`base='clim'`, causales):** máxima ortogonalidad frente a redes basadas en interpolación GFS.
+2. **Arquitecturas ortogonales `v6/v8/v10/v11`:** `PhysResUNet`, `ConvNeXtUNet` (7×7), `SpectralUNO` (operador espectral Fourier 2D), `TopoMeshGNN` (red de grafos dirigida por relieve y advección upwind), `FullDayPhysNet` y especialista `00 UTC` (`spec00_v6`).
+3. **Ancla estable `v5+` y `4-familias` (congelada):** 12-CNN + `PhysAttenNet` + `SynopticFiLMNet` + `SpectralFNO-FiLMNet` + `modelo_v3`, preservada para máxima estabilidad estacional.
+4. **Adaptación de dominio *Noisy Student* R1 + Calibración física:** 1 ronda de *pseudo-labeling* con enmascaramiento estricto de `00 UTC`, suavizado temporal gaussiano 1-DOF por variable (`SIGMAS_T`), calibración solar híbrida (`Hora` y `Elev × Hora` en `U`) y corrección espacial 2D de consenso nocturno/`03 UTC`.
 
 | | |
 |---|---|
-| Arquitectura | Ensamble 4 familias: 12-CNN + PhysAttenNet + SynopticFiLMNet + SpectralFNO-FiLMNet (+ v3) |
-| Parámetros / tamaño de los pesos | ~350 MB en `models/` (todos los archivos `< 58 MB` en formato FP16/FP32) |
-| Score en el leaderboard público | **0.51085** (`0.51085` en 4 familias; versión `fno12_5seeds` lista) |
-| Score en validación local | `dev` (1–15 Jun): **0.51076** · `hold` (16–30 Jun): **0.49992** |
-| Tiempo de inferencia (24 horas de pronóstico) y hardware | ~1–2 segundos en NVIDIA GeForce RTX 4060 Ti (8 GB VRAM) |
+| Arquitectura | Ensamble multifamilia `v15_final`: Especialistas `v9` + `FullDay3D` + `Direct-Causal` + `TopoMeshGNN` + `SpectralUNO` + `ConvNeXt` + `v5+` + `4f` + *Noisy Student* R1 |
+| Parámetros / tamaño de los pesos | Pesos FP16 en `models/` (todos los archivos individuales `< 15 MB`) |
+| Score en el leaderboard público | **0.52454** (`submission_v15_final.csv`, md5 `5cffa6ea661f`) |
+| Score en validación local (OOF `v15`) | `dev` (1–15 Jun): **0.51644** · `hold` (16–30 Jun): **0.51017** (`00 UTC`: `0.9082`) |
+| Tiempo de inferencia (792 horas de test / 33 días) y hardware | ~40 segundos en NVIDIA GeForce RTX 4060 Ti (8 GB VRAM) |
 
 ## 2. ¿Para quién es y qué problema le resuelve?
 
