@@ -92,15 +92,46 @@ def prepare_frame_split_data(
     causal_mode=False,
     base_mode='xi_hbias',
     compact_feats=True,
+    feat_version='v4',
+    recency_half_life=None,
+    iw_mode=None,
+    only_03_21=False,
     data_dir='data',
 ):
     """Assemble strictly leak-free train/eval tensors and base predictions."""
-    X_tr, Y_tr, ts_tr, _, _, st = load_raw_data(data_dir)
-    sfeat = build_static_features(st)
+    from datetime import datetime
+    X_tr, Y_tr, ts_tr, X_te, _, st = load_raw_data(data_dir)
+    if feat_version == 'v10':
+        from train.v4.features_v8 import build_static_features_v8
+        from train.v4.features_v10 import assemble_features_v10
+        sfeat = build_static_features_v8(st)
+        asm_fn = assemble_features_v10
+    elif feat_version == 'v9b':
+        from train.v4.features_v8 import build_static_features_v8
+        from train.v4.features_v9b import assemble_features_v9b
+        sfeat = build_static_features_v8(st)
+        asm_fn = assemble_features_v9b
+    elif feat_version == 'v9':
+        from train.v4.features_v8 import build_static_features_v8
+        from train.v4.features_v9 import assemble_features_v9
+        sfeat = build_static_features_v8(st)
+        asm_fn = assemble_features_v9
+    elif feat_version in ('v8', 'v8_cross'):
+        from train.v4.features_v8 import assemble_features_v8, build_static_features_v8
+        sfeat = build_static_features_v8(st)
+        _intra = (feat_version == 'v8')
+        asm_fn = lambda *a, **kw: assemble_features_v8(*a, intra_day=_intra, **kw)
+    elif feat_version == 'v6':
+        from train.v4.features_v6 import assemble_features_v6, build_static_features_v6
+        sfeat = build_static_features_v6(st)
+        asm_fn = assemble_features_v6
+    else:
+        sfeat = build_static_features(st)
+        asm_fn = assemble_features_for_split
     tr_mask, va_mask, lim = get_split_masks(ts_tr, split)
 
-    feats_tr = assemble_features_for_split(X_tr, ts_tr, sfeat, st, offsets=offsets, limite=lim, causal_mode=causal_mode, compact_feats=compact_feats)
-    feats_ev = feats_tr if split == 'full' else assemble_features_for_split(X_tr, ts_tr, sfeat, st, offsets=offsets, limite=None, causal_mode=causal_mode, compact_feats=compact_feats)
+    feats_tr = asm_fn(X_tr, ts_tr, sfeat, st, offsets=offsets, limite=lim, causal_mode=causal_mode, compact_feats=compact_feats)
+    feats_ev = feats_tr if split == 'full' else asm_fn(X_tr, ts_tr, sfeat, st, offsets=offsets, limite=None, causal_mode=causal_mode, compact_feats=compact_feats)
 
     ridge_state = None
     hbias_map = None
@@ -138,6 +169,21 @@ def prepare_frame_split_data(
     xf_tr = ((feats_tr['fine_dyn'][tr_mask] - f_mu) / f_sd).astype(np.float32)
     sv_tr = ((feats_tr['syn_vec'][tr_mask] - s_mu) / s_sd).astype(np.float32)
 
+    sw_tr = np.ones(int(tr_mask.sum()), dtype=np.float32)
+    if iw_mode == 'synoptic':
+        from train.v4.importance_weights import compute_synoptic_importance_weights
+        sw_tr = compute_synoptic_importance_weights(X_tr, X_te, tr_mask=tr_mask, power=0.5)
+    elif recency_half_life is not None and float(recency_half_life) > 0.0:
+        dts_tr = [datetime.strptime(str(t), '%Y%m%d%H') for t in ts_tr[tr_mask]]
+        t_max = max(dts_tr)
+        days_ago = np.array([(t_max - dt).total_seconds() / 86400.0 for dt in dts_tr], dtype=np.float32)
+        sw_tr = np.power(0.5, days_ago / float(recency_half_life)).astype(np.float32)
+        sw_tr = sw_tr / np.maximum(sw_tr.mean(), 1e-6)
+    if only_03_21:
+        h_sub = feats_tr['hours_utc'][tr_mask]
+        sw_tr = sw_tr * (h_sub > 0).astype(np.float32)
+        sw_tr = sw_tr / np.maximum(sw_tr.mean(), 1e-6)
+
     bundle = {
         'Y_tr': Y_tr,
         'ts_tr': ts_tr,
@@ -147,6 +193,7 @@ def prepare_frame_split_data(
         'xc_tr': xc_tr,
         'xf_tr': xf_tr,
         'sv_tr': sv_tr,
+        'sw_tr': sw_tr,
         'h_tr': feats_tr['hours_utc'][tr_mask],
         'l_tr': feats_tr['anchor00_lead'][tr_mask],
         'b_tr': base_tr[tr_mask],
@@ -157,6 +204,8 @@ def prepare_frame_split_data(
         'ridge_state': ridge_state,
         'hbias_map': hbias_map,
         'compact_feats': bool(compact_feats),
+        'feat_version': feat_version,
+        'recency_half_life': recency_half_life,
     }
     if va_mask.any():
         bundle.update({
@@ -195,6 +244,7 @@ def train_frame_model(
     save_oof=False,
     save_ckpt=False,
     use_amp=False,
+    custom_crit=None,
     notes='',
 ):
     """Unified PyTorch training & strict OOF evaluation loop optimized for GTX 1650."""
@@ -220,6 +270,8 @@ def train_frame_model(
         causal_mode=bool(causal_mode),
         base_mode=base_mode,
         compact_feats=bool(bundle.get('compact_feats', False)),
+        feat_version=bundle.get('feat_version', 'v4'),
+        recency_half_life=bundle.get('recency_half_life', None),
         **model_cfg,
     )
     model = model_builder(full_cfg, sfeat['grid'], sfeat['norm']).to(device)
@@ -246,7 +298,7 @@ def train_frame_model(
     amp_on = bool(use_amp and device == 'cuda')
     scaler = torch.amp.GradScaler('cuda', init_scale=2**12, enabled=amp_on)
     mix_val = 1.0 if loss_kind == 'mse_s' else mse_mix
-    crit = KaggleMetricLoss(mse_mix=mix_val, scored_boost=scored_boost).to(device)
+    crit = custom_crit.to(device) if custom_crit is not None else KaggleMetricLoss(mse_mix=mix_val, scored_boost=scored_boost).to(device)
 
     xc_t = torch.from_numpy(xc_tr)
     xf_t = torch.from_numpy(xf_tr)
@@ -255,6 +307,8 @@ def train_frame_model(
     l_t = torch.from_numpy(bundle['l_tr']).float()
     b_t = torch.from_numpy(bundle['b_tr']).float()
     y_t = torch.from_numpy(bundle['y_tr']).float()
+    sw_np = bundle.get('sw_tr', None)
+    sw_t = torch.from_numpy(sw_np).float() if sw_np is not None else torch.ones(n_tr, dtype=torch.float32)
 
     # Keep small tensors on GPU; pin large `xf_t` (~920 MB) in CPU RAM so 4 GB GPU never spills to WDDM
     if device == 'cuda':
@@ -264,6 +318,7 @@ def train_frame_model(
         l_t = l_t.to(device)
         b_t = b_t.to(device)
         y_t = y_t.to(device)
+        sw_t = sw_t.to(device)
         xf_t = xf_t.pin_memory()
 
     ema_params = list(ema_model.parameters()) if ema_model is not None else None
@@ -286,6 +341,7 @@ def train_frame_model(
             ll = l_t[idx_g]
             bb = b_t[idx_g]
             yy = y_t[idx_g]
+            sw = sw_t[idx_g]
 
             if noise_std > 0.0:
                 xc = xc + noise_std * torch.randn_like(xc)
@@ -295,7 +351,7 @@ def train_frame_model(
             with torch.amp.autocast('cuda', enabled=amp_on):
                 resid = model(xc, xf, sv, hh, ll)
                 pred_phys = bb + resid.float()
-                loss = crit(pred_phys, yy, hours_utc=hh)
+                loss = crit(pred_phys, yy, hours_utc=hh, sample_weight=sw)
 
             if amp_on:
                 old_scale = scaler.get_scale()
