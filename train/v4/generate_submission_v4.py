@@ -28,11 +28,33 @@ from train.v4.train_resunet import build_resunet
 from train.v4.train_spectral_uno import build_spectral_uno
 from train.v4.train_st_daynet import build_st_daynet, group_into_day_tensors
 from train.v4.train_swin_spectral import build_swin_spectral
+from train.v4.train_wind_flow_v6 import build_wind_flow_net
+from train.v4.train_thermo_dew_v6 import _td_from_rh_t_torch, _rh_from_td_t_torch
+from train.v4.train_stconvgru import build_stconvgru
+from train.v4.train_spectral_fno_v7 import build_spectral_fno_v7
+from train.v4.train_topomesh_gnn import build_topomesh_gnn
+from train.v4.train_fullday_v8 import build_fullday_phys_net, _apply_td_day
+from train.v4.train_specialists_v15 import build_wind_specialist, build_thermo_specialist
+from train.v4.train_fullday3d_v15 import build_fullday3d_phys_net, _apply_fullday3d_output
+from train.v4.train_supreme_axial3d_v16 import (
+    apply_supreme_v16_output,
+    build_supreme_axial3d_net,
+    group_into_36h_window_tensors,
+)
+from train.v4.train_ortho_v16 import (
+    build_spec_convnext_v16,
+    build_spec_uno_v16,
+    build_topomesh_v16,
+)
+from train.v4.features_v6 import assemble_features_v6, build_static_features_v6
+from train.v4.features_v8 import assemble_features_v8, build_static_features_v8
 
 
 def _instantiate_model(arch, cfg, grid, static_norm):
-    if arch == 'PhysResUNet':
+    if arch in ('PhysResUNet', 'ThermoDewNet'):
         return build_resunet(cfg, grid, static_norm)
+    if arch == 'WindFlowNet':
+        return build_wind_flow_net(cfg, grid, static_norm)
     if arch == 'ConvNeXtUNet':
         return build_convnext_unet(cfg, grid, static_norm)
     if arch == 'SpectralUNO':
@@ -41,8 +63,30 @@ def _instantiate_model(arch, cfg, grid, static_norm):
         return build_swin_spectral(cfg, grid, static_norm)
     if arch == 'FullDaySTUNet':
         return build_st_daynet(cfg, grid, static_norm)
+    if arch == 'STConvGRUResUNet':
+        return build_stconvgru(cfg, grid, static_norm)
+    if arch == 'SpectralFNOv7':
+        return build_spectral_fno_v7(cfg, grid, static_norm)
     if arch == 'FlatPhysDilatedNet':
         return build_flat_dilated(cfg, grid, static_norm)
+    if arch == 'TopoMeshGNN':
+        return build_topomesh_gnn(cfg, grid, static_norm)
+    if arch == 'FullDayPhysNet':
+        return build_fullday_phys_net(cfg, grid, static_norm)
+    if arch == 'FullDay3DPhysNet':
+        return build_fullday3d_phys_net(cfg, grid, static_norm)
+    if arch == 'WindSpecialistNet':
+        return build_wind_specialist(cfg, grid, static_norm)
+    if arch == 'ThermoSpecialistNet':
+        return build_thermo_specialist(cfg, grid, static_norm)
+    if arch == 'SupremeAxial3DNet':
+        return build_supreme_axial3d_net(cfg, grid, static_norm)
+    if arch == 'SpectralUNOSpecialistV16':
+        return build_spec_uno_v16(cfg, grid, static_norm)
+    if arch == 'ConvNeXtV2SpecialistV16':
+        return build_spec_convnext_v16(cfg, grid, static_norm)
+    if arch == 'TopoMeshGNNV16':
+        return build_topomesh_v16(cfg, grid, static_norm)
     if arch == 'ZeroUTCSpecialistNet':
         return ZeroUTCSpecialistNet(
             c_coarse=cfg['c_coarse'],
@@ -57,25 +101,58 @@ def _instantiate_model(arch, cfg, grid, static_norm):
 
 
 @torch.inference_mode()
-def predict_checkpoint(ckpt_path, X_raw, times, sfeat, st, feat_cache, device):
+def predict_checkpoint(ckpt_path, X_raw, times, sfeat, st, feat_cache, device, sfeat_v6=None, sfeat_v8=None):
     """Run inference for one checkpoint on (N, 17, 13, 4) returning raw physical (N_out, 70, 35, 4)."""
     ckpt = torch.load(ckpt_path, map_location='cpu', weights_only=False)
     arch = ckpt['arch']
     cfg = ckpt['cfg']
     norm = ckpt['norm']
+    fv = cfg.get('feat_version', 'v4')
+    if fv in ('v8', 'v8_cross', 'v9', 'v9b', 'v10'):
+        sf_use = sfeat_v8 if sfeat_v8 is not None else build_static_features_v8(st)
+    elif fv == 'v6' and sfeat_v6 is not None:
+        sf_use = sfeat_v6
+    else:
+        sf_use = sfeat
 
-    fkey = (tuple(cfg['offsets']), bool(cfg.get('causal_mode', False)), bool(cfg.get('compact_feats', False)))
+    fkey = (tuple(cfg['offsets']), bool(cfg.get('causal_mode', False)), bool(cfg.get('compact_feats', False)), fv)
     if fkey not in feat_cache:
-        feat_cache[fkey] = assemble_features_for_split(
-            X_raw, times, sfeat, st,
-            offsets=fkey[0],
-            limite=None,
-            causal_mode=fkey[1],
-            compact_feats=fkey[2],
-        )
+        if fv == 'v10':
+            from train.v4.features_v10 import assemble_features_v10
+            feat_cache[fkey] = assemble_features_v10(
+                X_raw, times, sf_use, st,
+                offsets=fkey[0], limite=None, causal_mode=fkey[1], compact_feats=fkey[2],
+            )
+        elif fv == 'v9b':
+            from train.v4.features_v9b import assemble_features_v9b
+            feat_cache[fkey] = assemble_features_v9b(
+                X_raw, times, sf_use, st,
+                offsets=fkey[0], limite=None, causal_mode=fkey[1], compact_feats=fkey[2],
+            )
+        elif fv == 'v9':
+            from train.v4.features_v9 import assemble_features_v9
+            feat_cache[fkey] = assemble_features_v9(
+                X_raw, times, sf_use, st,
+                offsets=fkey[0], limite=None, causal_mode=fkey[1], compact_feats=fkey[2],
+            )
+        elif fv in ('v8', 'v8_cross'):
+            feat_cache[fkey] = assemble_features_v8(
+                X_raw, times, sf_use, st,
+                offsets=fkey[0], limite=None, causal_mode=fkey[1], compact_feats=fkey[2],
+                intra_day=(fv == 'v8'),
+            )
+        else:
+            asm_fn = assemble_features_v6 if fv == 'v6' else assemble_features_for_split
+            feat_cache[fkey] = asm_fn(
+                X_raw, times, sf_use, st,
+                offsets=fkey[0],
+                limite=None,
+                causal_mode=fkey[1],
+                compact_feats=fkey[2],
+            )
     feats = feat_cache[fkey]
 
-    model = _instantiate_model(arch, cfg, sfeat['grid'], sfeat['norm'])
+    model = _instantiate_model(arch, cfg, sf_use['grid'], sf_use['norm'])
     state_fp32 = {k: v.float() if v.is_floating_point() else v for k, v in ckpt['state_dict'].items()}
     model.load_state_dict(state_fp32, strict=True)
     model.to(device).eval()
@@ -110,20 +187,52 @@ def predict_checkpoint(ckpt_path, X_raw, times, sfeat, st, feat_cache, device):
     xf = ((feats['fine_dyn'] - norm['f_mu']) / norm['f_sd']).astype(np.float32)
     sv = ((feats['syn_vec'] - norm['s_mu']) / norm['s_sd']).astype(np.float32)
 
-    if arch == 'FullDaySTUNet':
-        days = group_into_day_tensors(xc, xf, sv, base, None, times)
+    if arch == 'SupremeAxial3DNet':
+        pad_h = int(cfg.get('pad_h', 6))
+        t_mode = str(cfg.get('target_mode', 'wind_priority'))
+        days = group_into_36h_window_tensors(xc, xf, sv, base, None, times, pad_h=pad_h)
         out_days = []
-        for i in range(0, len(days['xc']), 2):
+        for i in range(0, len(days['xc']), 1):
             with torch.amp.autocast('cuda', enabled=False):
                 r = model(
-                    torch.from_numpy(days['xc'][i:i + 2]).to(device),
-                    torch.from_numpy(days['xf'][i:i + 2]).to(device),
-                    torch.from_numpy(days['sv'][i:i + 2]).to(device),
-                    torch.from_numpy(days['h'][i:i + 2]).to(device),
-                    torch.from_numpy(days['l'][i:i + 2]).to(device),
-                    torch.from_numpy(days['valid'][i:i + 2]).to(device),
-                )
-            out_days.append(days['base'][i:i + 2] + r.float().cpu().numpy())
+                    torch.from_numpy(days['xc'][i:i + 1]).to(device),
+                    torch.from_numpy(days['xf'][i:i + 1]).to(device),
+                    torch.from_numpy(days['sv'][i:i + 1]).to(device),
+                    torch.from_numpy(days['h'][i:i + 1]).to(device),
+                    torch.from_numpy(days['l'][i:i + 1]).to(device),
+                    torch.from_numpy(days['valid'][i:i + 1]).to(device),
+                ).float()
+                bb = torch.from_numpy(days['base'][i:i + 1]).to(device)
+                p = apply_supreme_v16_output(bb, r, t_mode).cpu().numpy()
+            out_days.append(p)
+        pred_days = np.concatenate(out_days, axis=0)
+        pred_raw = np.stack([pred_days[di, tp] for di, tp in days['rev_map']], axis=0).astype(np.float32)
+        return pred_raw, ckpt['lo_clip'], ckpt['hi_clip']
+
+    if arch in ('FullDaySTUNet', 'FullDayPhysNet', 'FullDay3DPhysNet'):
+        days = group_into_day_tensors(xc, xf, sv, base, None, times)
+        out_days = []
+        use_td = bool(cfg.get('use_td_head', False))
+        t_mode = str(cfg.get('target_mode', 'all_td'))
+        for i in range(0, len(days['xc']), 1):
+            with torch.amp.autocast('cuda', enabled=False):
+                r = model(
+                    torch.from_numpy(days['xc'][i:i + 1]).to(device),
+                    torch.from_numpy(days['xf'][i:i + 1]).to(device),
+                    torch.from_numpy(days['sv'][i:i + 1]).to(device),
+                    torch.from_numpy(days['h'][i:i + 1]).to(device),
+                    torch.from_numpy(days['l'][i:i + 1]).to(device),
+                    torch.from_numpy(days['valid'][i:i + 1]).to(device),
+                ).float()
+                if arch == 'FullDay3DPhysNet':
+                    bb = torch.from_numpy(days['base'][i:i + 1]).to(device)
+                    p = _apply_fullday3d_output(bb, r, t_mode).cpu().numpy()
+                elif use_td:
+                    bb = torch.from_numpy(days['base'][i:i + 1]).to(device)
+                    p = _apply_td_day(bb, r).cpu().numpy()
+                else:
+                    p = days['base'][i:i + 1] + r.cpu().numpy()
+            out_days.append(p)
         pred_days = np.concatenate(out_days, axis=0)
         pred_raw = np.stack([pred_days[di, hs] for di, hs in days['rev_map']], axis=0).astype(np.float32)
         return pred_raw, ckpt['lo_clip'], ckpt['hi_clip']
@@ -135,16 +244,43 @@ def predict_checkpoint(ckpt_path, X_raw, times, sfeat, st, feat_cache, device):
     h_t = torch.from_numpy(feats['hours_utc']).long()
     l_t = torch.from_numpy(feats['anchor00_lead']).float()
     resids = []
-    for i in range(0, len(xc_t), 64):
+    for i in range(0, len(xc_t), 16):
         with torch.amp.autocast('cuda', enabled=False):
             r = model(
-                xc_t[i:i + 64].to(device),
-                xf_t[i:i + 64].to(device),
-                sv_t[i:i + 64].to(device),
-                h_t[i:i + 64].to(device),
-                l_t[i:i + 64].to(device),
+                xc_t[i:i + 16].to(device),
+                xf_t[i:i + 16].to(device),
+                sv_t[i:i + 16].to(device),
+                h_t[i:i + 16].to(device),
+                l_t[i:i + 16].to(device),
             )
-        resids.append(r.float().cpu().numpy())
+            if arch == 'ThermoDewNet':
+                bb_b = torch.from_numpy(base[i:i + 16]).to(device)
+                td_gfs = _td_from_rh_t_torch(bb_b[..., 0], bb_b[..., 1])
+                t_pred = bb_b[..., 1] + r[..., 1].float()
+                td_pred = td_gfs + r[..., 0].float() * 0.12
+                rh_pred = torch.clamp(_rh_from_td_t_torch(td_pred, t_pred), 0.0, 100.0)
+                pred_b = torch.stack([rh_pred, t_pred, bb_b[..., 2] + r[..., 2].float(), bb_b[..., 3] + r[..., 3].float()], dim=-1)
+                resids.append((pred_b - bb_b).cpu().numpy())
+            elif arch == 'WindSpecialistNet':
+                res4 = torch.zeros((len(r), 70, 35, 4), dtype=torch.float32, device=device)
+                res4[..., 2:4] = r.float()
+                resids.append(res4.cpu().numpy())
+            elif arch == 'ThermoSpecialistNet':
+                bb_b = torch.from_numpy(base[i:i + 16]).to(device)
+                td_gfs = _td_from_rh_t_torch(bb_b[..., 0], bb_b[..., 1])
+                t_pred = bb_b[..., 1] + r[..., 1].float()
+                td_pred = td_gfs + r[..., 0].float() * 0.12
+                rh_pred = torch.clamp(_rh_from_td_t_torch(td_pred, t_pred), 0.0, 100.0)
+                res4 = torch.zeros_like(bb_b)
+                res4[..., 0] = rh_pred - bb_b[..., 0]
+                res4[..., 1] = t_pred - bb_b[..., 1]
+                resids.append(res4.cpu().numpy())
+            elif arch in ('SpectralUNOSpecialistV16', 'ConvNeXtV2SpecialistV16', 'TopoMeshGNNV16'):
+                bb_b = torch.from_numpy(base[i:i + 16]).to(device)
+                pred_b = apply_supreme_v16_output(bb_b, r.float(), str(cfg.get('target_mode', 'wind_priority')))
+                resids.append((pred_b - bb_b).cpu().numpy())
+            else:
+                resids.append(r.float().cpu().numpy())
     pred_raw = (base + np.concatenate(resids, axis=0)).astype(np.float32)
     return pred_raw, ckpt['lo_clip'], ckpt['hi_clip']
 
@@ -153,6 +289,7 @@ def generate_submission(models_dir, blend_json, out_csv, data_dir='data'):
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
     _, Y_tr, ts_tr, X_te, ts_te, st = load_raw_data(data_dir)
     sfeat = build_static_features(st)
+    sfeat_v6 = build_static_features_v6(st)
 
     with open(blend_json, 'r', encoding='utf-8') as f:
         bcfg = json.load(f)
@@ -192,7 +329,7 @@ def generate_submission(models_dir, blend_json, out_csv, data_dir='data'):
         assert paths, f'No checkpoints matching {fam}_full_s*.pt in {models_dir}'
         arrs = []
         for p in paths:
-            pr, lo, hi = predict_checkpoint(p, X_te, ts_te, sfeat, st, feat_cache, device)
+            pr, lo, hi = predict_checkpoint(p, X_te, ts_te, sfeat, st, feat_cache, device, sfeat_v6=sfeat_v6)
             arrs.append(pr)
             lo_clip, hi_clip = lo, hi
         fam_preds[fam] = np.mean(arrs, axis=0).astype(np.float64)
@@ -210,7 +347,7 @@ def generate_submission(models_dir, blend_json, out_csv, data_dir='data'):
             continue
         paths00 = sorted(glob.glob(os.path.join(models_dir, f'{f0}_full_s*.pt')))
         assert paths00, f'No 00 UTC checkpoints matching {f0}_full_s*.pt'
-        arrs00 = [predict_checkpoint(p, X_te, ts_te, sfeat, st, feat_cache, device)[0] for p in paths00]
+        arrs00 = [predict_checkpoint(p, X_te, ts_te, sfeat, st, feat_cache, device, sfeat_v6=sfeat_v6)[0] for p in paths00]
         preds_00[f0] = np.mean(arrs00, axis=0).astype(np.float64)
         print(f'Loaded 00-UTC specialist {f0}: {len(paths00)} seeds', flush=True)
 
