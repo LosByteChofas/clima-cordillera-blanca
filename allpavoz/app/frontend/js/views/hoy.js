@@ -83,6 +83,7 @@ export function renderHoy(root, home, { offline, at, crops, currentCrop, onShare
     ${o?.points?.length ? `<div class="seg seg--sm" role="group" aria-label="Qué horas ver" style="margin-bottom:10px"><button type="button" data-range="noche" aria-pressed="true">La noche</button><button type="button" data-range="48" aria-pressed="false">48 horas</button></div>` : ""}
     <p class="small muted" id="out-hint" style="margin-bottom:8px">Toca o desliza sobre la línea para ver cada hora. La zona gris es la madrugada más peligrosa.</p>
     <div id="night-chart"></div>
+    ${o?.discussion?.length ? `<div class="downs" id="out-disc" style="margin-top:14px">${icon("activity")}<div><b>Lectura del pronosticador</b>${o.discussion.map((s) => `<p>${esc(s)}</p>`).join("")}</div></div>` : ""}
   </section>
   <section class="card" aria-labelledby="h-prox">
     <div class="card__head"><h2 id="h-prox">${icon("moon")}Próximas noches</h2></div>

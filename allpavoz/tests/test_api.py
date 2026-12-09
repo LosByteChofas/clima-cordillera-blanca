@@ -53,6 +53,10 @@ ok("resumen de cultivos: 4 y con etiqueta legible", len(ov["crops"]) == 4 and al
 pts = h["outlook"]["points"]
 ok("picos sospechosos fuera de la madrugada (01–06 h)", not [p for p in pts if p["suspect"] and p["in_window"]], [p["hour_peru"] for p in pts if p["suspect"]][:4])
 ok("el titular usa solo la madrugada", "madrugada" in h["outlook"]["headline"], h["outlook"]["headline"])
+disc = h["outlook"].get("discussion", [])
+ok("lectura del pronosticador: 2 a 5 frases de texto", 2 <= len(disc) <= 5 and all(isinstance(s, str) and len(s) > 20 for s in disc), disc)
+ok("lectura del pronosticador: sin probabilidades inventadas", not any("%" in s and "probab" in s.lower() for s in disc))
+print("   ", " | ".join(disc))
 
 # simulación: recordatorios para el futuro real y no más de lo prometido
 c.cookies.set("apv_scn", "helada_negra")

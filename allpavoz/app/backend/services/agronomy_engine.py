@@ -813,6 +813,45 @@ def _hour12(p: datetime) -> str:
     return f"{h}:{p.minute:02d} {'a. m.' if p.hour < 12 else 'p. m.'}"
 
 
+def forecaster_reading(bundle: ForecastBundle, pts: list[dict], ks: list[int], pool: list[int], c: int) -> list[str]:
+    """Lectura breve tipo pronosticador, calculada solo con las horas del modelo (sin probabilidades inventadas).
+
+    Dice qué condiciones acompañan a la hora más fría, cómo se comparan las madrugadas y cuándo se entibia."""
+    out: list[str] = []
+    cp = pts[c]
+    rh, w = int(round(cp["rh"])), int(round(cp["wind_kmh"]))
+    if cp["t_c"] > 4.0:
+        out.append(f"La hora más fría ({fmt_t(cp['t_c'])} °C) queda lejos del punto de helada: en este pronóstico no hay condiciones para que hiele.")
+    elif rh <= 55 and w <= 8:
+        out.append(f"A esa hora el aire está seco (humedad {rh} %) y casi sin viento ({w} km/h): el suelo pierde calor sin que nada lo frene. "
+                   "Es el patrón típico de las noches de helada.")
+    elif w >= 15:
+        out.append(f"A esa hora sopla {w} km/h: el viento mezcla el aire y suaviza el frío, así que el riesgo de helada baja aunque la temperatura sea baja.")
+    else:
+        out.append(f"A esa hora la humedad es {rh} % y el viento {w} km/h: condiciones intermedias, ni las más favorables ni las peores para helar.")
+    groups: dict[str, list[int]] = {}
+    for q in pool:
+        groups.setdefault(pts[q]["day"], []).append(q)
+    mins = [(d, min(pts[q]["t_c"] for q in qs)) for d, qs in groups.items()]
+    if len(mins) >= 2:
+        (d1, m1), (d2, m2) = mins[0], mins[1]
+        diff = m2 - m1
+        if abs(diff) < 1.0:
+            out.append(f"Las dos madrugadas serán parecidas: {fmt_t(m1)} °C ({d1}) y {fmt_t(m2)} °C ({d2}).")
+        elif diff < 0:
+            out.append(f"La segunda madrugada ({d2}) será más fría que la primera ({d1}): {fmt_t(m2)} °C frente a {fmt_t(m1)} °C.")
+        else:
+            out.append(f"La segunda madrugada ({d2}) será más templada que la primera ({d1}): {fmt_t(m2)} °C frente a {fmt_t(m1)} °C.")
+    for q in range(c + 1, len(pts)) if cp["t_c"] < 5.0 else []:
+        if not pts[q]["suspect"] and pts[q]["t_c"] >= 5.0:
+            out.append(f"Después de la hora más fría, la temperatura pasa de 5 °C hacia las {_hour12(peru(bundle.times_utc[ks[q]]))}".rstrip(".") + ".")
+            break
+    if len(pts) > 24:
+        out.append("Confianza: las primeras 24 horas son las más firmes; la segunda madrugada tiene más margen de error, "
+                   "así que vuelve a mirar el aviso mañana. Esto es un pronóstico del modelo, no una certeza.")
+    return out
+
+
 def outlook_48h(bundle: ForecastBundle, i: int, j: int, now_utc: datetime) -> dict:
     """Serie hora por hora (hasta 48 h) en la chacra y la madrugada más fría.
 
@@ -857,7 +896,8 @@ def outlook_48h(bundle: ForecastBundle, i: int, j: int, now_utc: datetime) -> di
     return {"points": pts, "coldest_idx": c, "now_idx": (None if stale else k0 - start),
             "coldest": {"hour_peru": cp["hour_peru"], "t_c": cp["t_c"], "wind_kmh": cp["wind_kmh"], "rh": cp["rh"]},
             "hours_below_0": b0, "hours_below_2": b2,
-            "headline": f"La madrugada más fría será {where} a las {_hour12(pc)}: {fmt_t(cp['t_c'])} °C. {tail}"}
+            "headline": f"La madrugada más fría será {where} a las {_hour12(pc)}: {fmt_t(cp['t_c'])} °C. {tail}",
+            "discussion": forecaster_reading(bundle, pts, ks, pool, c)}
 
 
 def model_vs_gfs(bundle: ForecastBundle, night: Night, i: int, j: int) -> dict:
