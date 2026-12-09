@@ -25,7 +25,7 @@ Una app para pequeños agricultores y juntas de regantes de Huaraz, Carhuz, Yung
 
 Pensada para manos con guantes y sol fuerte: botones grandes, nada se entiende solo por el color y voz en cada aviso.
 
-## De dónde sale el pronóstico (sin maquillaje)
+## De dónde sale el pronóstico 
 - **Capa 1, el modelo:** el ensamble `v5_v3` de 54 redes neuronales, el mismo de nuestra submission de Kaggle (0.51879 en el leaderboard público). Baja el GFS de Open-Meteo (27 km) a una grilla de 3 km (70×35).
 - **Capa 2, reglas agronómicas** escritas en Python: convierten esos números en decisiones de campo.
 - **Cómo llega a la app:** las redes corren en una computadora con el GFS actual y guardan su resultado en `snapshot.json` (48 h). La app publicada lee ese archivo y lo convierte en decisiones. No vuelve a correr las redes en el servidor, porque los pesos suman cientos de MB y Vercel no los carga.
