@@ -1,0 +1,14 @@
+Equipo, ya está armado todo para cerrar hoy (límite 23:59; ojalá enviemos el formulario antes de las 20:00). Solo falta repartir:
+
+1) VIDEO (quien grabe): cuando Diego avise que ya publicó la versión nueva, abran https://allpavoz.vercel.app/guion.html → "Abrir la app" → graben ESA ventana con micrófono y lean la frase resaltada. La app se mueve sola. Dura 4:40, el máximo es 5:00. Cuando diga "La app habla el aviso completo", callen: la app habla unos 20 segundos.
+
+2) PRONÓSTICO DE HOY (quien tenga la PC con GPU y los pesos): python app\export_snapshot.py y suban app/static/snapshot.json al repo. En unos 15 min la app muestra el de hoy.
+
+3) REPO (quien lo administre): subir la carpeta allpavoz/ + el README.md y REPORTE_PRODUCTO.md nuevos a feat/modelo-v5, hacer Pull Request a main y fusionar, y poner el repo en Público. Después pegar el link del video en README y REPORTE.
+
+4) KAGGLE: marcar las 2 finales: submission_v5_v3 (0.51879) y otra que se reproduzca desde el repo. NO marcar v15_final ni v15_sweet (no se reproducen desde el repositorio, y la Guía lo exige).
+
+5) FORMULARIO: link del repo, link de la app (allpavoz.vercel.app) y link del video (público, ábranlo en incógnito).
+
+Lo que se decidió: el producto oficial es AllpaVoz 3K; ChacraClima queda en el repo como visor técnico del mismo modelo. Si alguien no está de acuerdo, díganlo ya.
+Los pasos detallados están en el archivo PARA_EL_GRUPO.md.

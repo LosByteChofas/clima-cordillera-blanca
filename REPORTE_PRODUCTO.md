@@ -1,66 +1,66 @@
 # Reporte del producto · Los ByteChofas
 
-**Integrantes:** Edwin Piero Badillo Castillo, Diego Rodolfo Miranda Falcon, Alvaro Matias Salazar Zapata, Diego Alejandro Sotelo Atuncar  
-**Producto:** **ChacraClima 3K** — Alerta Microclimática Agrícola para la Cordillera Blanca (se ejecuta en local y funciona como PWA offline en móvil, ver [README.md](README.md))  
-**Modelo utilizado:** Ensamble oficial `submission_v5_v3` (**54 checkpoints**, `0.51879` en Kaggle Public LB)  
-**Video pitch:** [Pendiente de enlace]
+**Integrantes:** Edwin Piero Badillo Castillo, Diego Rodolfo Miranda Falcon, Alvaro Matias Salazar Zapata, Diego Alejandro Sotelo Atuncar
+**Producto:** **AllpaVoz 3K** — alertas de helada y labores de campo para el Callejón de Huaylas · https://allpavoz.vercel.app (código en `allpavoz/`; también se ejecuta en local, ver [README.md](README.md))
+**Video pitch:** [PEGAR ENLACE PÚBLICO DEL VIDEO]
 
 ---
 
 ## 1. ¿Qué modelo o arquitectura usaron?
 
-Construimos un **ensamble heterogéneo de 6 familias neuronales + 1 modelo especialista nocturno (`v5_v3`)**, entrenado exclusivamente con la data oficial (`data/train.npz` y `data/static.npz`) y optimizado directamente sobre la métrica oficial de Kaggle (`KaggleMetricLoss`: `1 - mean(RMSE_v / S_v)`):
+Un **ensamble heterogéneo `v5_v3` de 54 checkpoints**, entrenado solo con la data oficial (`train.npz`, `static.npz`) y optimizado directamente sobre la métrica de Kaggle (`1 − mean(RMSE_v / S_v)`).
+Entradas: ventana de GFS `[-6, -3, -2, -1, 0, +1, +2, +3, +6]` h, gradientes sinópticos, divergencia y vorticidad; en la grilla de 3 km, 14 canales del relieve (DEM suavizado, pendientes, orientación, índices de posición topográfica TPI 3/7/15, latitud y longitud), la proyección del viento sobre la ladera y la presión de vapor / VPD de Magnus.
+Familias: cinco `v4` (24 checkpoints: `PhysResUNet`, `ConvNeXtUNet`, `SpectralUNO`, `FullDaySTUNet`, `FlatPhysDilatedNet`), un especialista nocturno de las 00 UTC (5) y una mezcla con modelos base verificados (25: `ctrl_w128` con peso 0.85 y `modelo_v3.pt` con 0.15), con pesos por variable en `models/blend_config_v5.json`.
+**Validación temporal estricta** (sin fuga del futuro): corte consecutivo en junio de 2024, `dev` (1–15 jun) y `hold` (16–30 jun).
 
-- **Entradas físicas y ventana GFS:** ventana simétrica de GFS `[-6, -3, -2, -1, 0, +1, +2, +3, +6]` h (respetando huecos por timestamp UTC exacto), gradientes sinópticos esféricos, divergencia y vorticidad; en grilla de 3 km (`70×35`) integramos **14 canales topográficos del DEM** (`dem`, relieve suavizado, anomalía subgrilla, pendientes `dz/dx`, `dz/dy`, magnitud, orientación sin/cos, laplaciana, índices de posición topográfica `TPI 3/7/15`, latitud/longitud), **proyección física del viento sobre ladera** (`u·dz/dx + v·dz/dy`, `-u·dz/dy + v·dz/dx`) y presión de vapor / déficit hídrico de Magnus (`e`, `VPD`).
-- **Familias globales `v4` (24 checkpoints):** `PhysResUNet`, `ConvNeXtUNet`, `SpectralUNO` (Fourier 2D), `FullDaySTUNet` (Transformer temporal de 24 h por día UTC completo) y `FlatPhysDilatedNet`.
-- **Especialista nocturno `00 UTC` (5 checkpoints):** `ZeroUTCSpecialistNet` sobre base Ridge para capturar el régimen de enfriamiento de las 00:00 UTC.
-- **Mezcla con modelos base verificados (25 checkpoints):** `ctrl_w128` (`models/ensamble/net_*.pt`, peso 0.85) + `models/modelo_v3.pt` (peso 0.15), ponderados por variable (`RH`, `T`, `U`, `V`) en `models/blend_config_v5.json`.
-- **Validación temporal estricta (sin fuga de futuro):** corte temporal consecutivo en junio 2024: `dev` (1–15 jun) y `hold` (16–30 jun).
-
-| Métrica / Especificación | Valor |
+| | |
 |---|---|
-| Arquitectura | Ensamble `v5_v3` (5 familias `v4` + especialista `00 UTC` + `ctrl_w128`/`v3`) |
-| Parámetros / tamaño de los pesos | 54 checkpoints (`158.24 MB` total en `models/`; todos los archivos < 7 MB) + `models/static_ref.npz` (`10 KB`) |
-| Score en el leaderboard público | **`0.51879`** (`submission_v5_v3.csv`, puesto #4) |
-| Score en validación local (`dev` / `hold`) | **`0.51017`** (`dev`) / **`0.50359`** (`hold`) en ensamble OOF `v5` (vs. `0.47985` / `0.47687` en `ctrl_w128`) |
-| Tiempo de inferencia (48 h de pronóstico) y hardware | **`15.27 s`** primera ejecución en NVIDIA GTX 1650 (`fp32`); **`< 15 ms`** desde caché `forecast_cache_v5_v3.npz` (con fallback automático a CPU) |
-
----
+| Arquitectura | Ensamble `v5_v3`: 5 familias `v4` + especialista 00 UTC + `ctrl_w128`/`v3` |
+| Parámetros / tamaño de los pesos | 54 checkpoints, ≈158 MB en total (ninguno de más de 7 MB) + `models/static_ref.npz` (10 KB) |
+| Score en el leaderboard público | **0.51879** (`submission_v5_v3.csv`) |
+| Score en validación local (`dev` / `hold`) | 0.51017 / 0.50359 con el ensamble OOF `v5` (frente a 0.47985 / 0.47687 de `ctrl_w128`) |
+| Tiempo de inferencia (48 h) y hardware | 15,27 s la primera vez en GPU CUDA (GTX 1650, fp32); menos de 15 ms desde la caché del motor |
 
 ## 2. ¿Para quién es y qué problema le resuelve?
 
-Está diseñado para **pequeños y medianos agricultores y juntas de regantes del Callejón de Huaylas y Conchucos** (Huaraz, Caraz, Yungay, Carhuaz, Marcará, Recuay, Olleros, Cátac, Chavín, San Marcos y Huari).
-
-Hoy, las apps meteorológicas globales (grilla de ~27 km) promedian en una sola celda el fondo agrícola del valle con laderas más bajas o picos nevados. Por eso un agricultor recibe una temperatura suavizada (p. ej. `+8.2 °C`) cuando su quebrada caerá varios grados más abajo, o desconoce cuándo el viento local provocará deriva al fumigar. Con **ChacraClima 3K**, decide con anticipación concreta **cuándo aplicar riego anti-helada, cubrir almácigos, en qué franja horaria exacta fumigar sin pérdida de insumo y cuánta demanda hídrica (`VPD`) enfrentará su parcela**.
-
----
+Para **pequeños y medianos agricultores y juntas de regantes del Callejón de Huaylas** (la app trae Huaraz, Carhuaz, Yungay, Caraz, Recuay y Cátac, y cualquier punto elegido en el mapa).
+Una helada de unas horas, sobre todo la **negra** (sin escarcha visible), puede arruinar la papa o la quinua de una familia. Hoy el pronóstico global (GFS, ~27 km) promedia en una celda el fondo del valle y las laderas, y no muestra las hondonadas donde se acumula el aire frío: el agricultor recibe un número suavizado y decide a ciegas cuándo cubrir, regar, sembrar o fumigar.
+Con AllpaVoz 3K la chacra sabe **qué va a pasar esta madrugada y qué hacer a qué hora**, con una frase y una voz.
 
 ## 3. ¿Cuál es la propuesta de valor del producto?
 
-**Transforma un ensamble climático de 54 redes neuronales (`0.51879` Kaggle) en decisiones agrícolas accionables a 3 km de resolución, en español y quechua Áncash, listas para operar incluso en chacras sin señal móvil.** Permite anticipar enfriamientos locales ocultos para el GFS de 27 km, evitar fumigaciones perdidas por viento fuerte y distribuir alertas compactas en 1 clic por WhatsApp.
-
----
+Convierte las 2 450 celdas de 3 km del modelo en **una decisión que el agricultor entiende y puede ejecutar**: aviso hablado, qué hacer (con la mejor hora para regar y fumigar), estado de cada cultivo frente a su propio límite de daño, dónde sembrar en un radio de 18 km, recordatorios en el calendario del teléfono, boletín de radio de menos de un minuto en castellano y quechua, y funcionamiento sin señal.
+El valor de la resolución se ve en números. En la corrida del 29 de noviembre, a las 04:00 del 30 de noviembre, la celda más fría de la zona llega a **−3,2 °C según el modelo de 3 km y a −1,6 °C según el GFS**, y **634 de las 2 450 celdas (26 %) quedan 2 °C o más por debajo del GFS** (Vista Jurado, Efecto Lupa Andina). Son diferencias entre el modelo y el GFS, no mediciones en campo.
 
 ## 4. ¿Por qué tu producto es diferente a algo usual?
 
-1. **Comparador físico en vivo 27 km vs. 3 km:** Muestra en el mismo mapa y curva horaria la diferencia exacta (`IA − GFS` en °C, viento y humedad) causada por el relieve real (`DEM`), demostrando al instante por qué el pronóstico global se queda corto en la Cordillera Blanca.
-2. **Accesibilidad cultural y offline real:** Interfaz bilingüe **Español / Quechua Áncash** de alto contraste para lectura al sol, instalada como **PWA (Progressive Web App)** con caché en el dispositivo (`Service Worker` + `localStorage`) para consultar alertas y recomendaciones dentro de quebradas sin cobertura, además de texto listo para **WhatsApp/SMS**.
-3. **Salidas agronómicas derivadas de las 4 variables (`RH, T, U, V`):** No entrega números meteorológicos sueltos, sino tres semáforos accionables: **helada radiativa** (`T` + calma de viento), **ventana óptima de fumigación** (viento + `RH` + `VPD`) y **riego / estrés hídrico**.
-
----
+1. **Una decisión por cultivo, no un número suelto.** Distingue helada negra y blanca y evalúa papa, maíz, quinua y palta contra su propia temperatura de daño, su altura y la época de siembra.
+2. **Hecha para el campo.** Voz en cada aviso, botones grandes, nada depende solo del color (iconos y tramas), temperatura hora por hora, recordatorios `.ics`, instalación como app y modo sin señal con el último pronóstico guardado.
+3. **Honestidad sobre el dato.** Si el pronóstico es de otro día se muestra como **Archivo** con su fecha completa; si es simulación, como **Simulación**; las horas aisladas dudosas se marcan y no entran en el aviso.
+4. **Criterio a la vista.** El mapa «Dónde» explica cómo elige las zonas (temperatura de daño del cultivo, altura donde se da, cercanía y hondonadas frías evitadas) y avisa cuando no hay helada cerca. La Vista Jurado enseña la decisión por dentro: lupa GFS 27 km frente a modelo 3 km, inspector de celda y la corrida real (fecha, equipo, archivo).
+5. **Radio comunitaria.** Boletín en castellano y quechua ancashino (texto referencial, pendiente de validar con hablantes), listo para WhatsApp.
+6. **Comunidad sin inflar los datos.** «Waze del Campo» cuenta un solo aviso por teléfono y distrito en 24 h, lo rotula «sin verificar» y no lo usa para cambiar el pronóstico.
 
 ## 5. ¿Cómo usa el producto la salida de tu modelo?
 
-1. **Ingesta con caché (`app/gfs_forecast.py`):** Descarga el pronóstico horario actual del GFS desde Open-Meteo (`past_hours=36`, `forecast_hours=60`) con caché en disco cada 3 horas (y fallback offline automático).
-2. **Motor de inferencia oficial (`app/motor_clima.py`):** Pasa la serie continua por exactamente los **54 checkpoints de `submission_v5_v3`** cargando `models/static_ref.npz` y `models/blend_config_v5.json` (sin necesitar `data/train.npz`), produciendo el tensor `(48, 70, 35, 4)` (`RH`, `T`, `U`, `V`) en 3 km y su contraparte bilineal GFS 27 km.
-3. **Motor agronómico y PWA (`app/main.py` + `app/static/`):** Calcula punto de rocío, déficit de presión de vapor (`VPD`), riesgo radiativo por calma nocturna y mejor ventana diurna de fumigación; genera los mapas interactivos `Leaflet`, las curvas 48 h `Chart.js`, las alertas en **Español / Quechua Áncash** y el mensaje de WhatsApp.
-
----
+1. **Corrida del modelo (`app/export_snapshot.py`).** Descarga el GFS actual de Open-Meteo, ejecuta los 54 checkpoints de `models/` y guarda 48 h de temperatura, humedad y rapidez del viento en la grilla `70×35` (`snapshot.json`), junto con el GFS comparable.
+2. **Capa 1 · proveedor de pronóstico (`allpavoz/app/backend/services/forecast_provider.py`).** Lee el snapshot, lo valida (forma, horas seguidas, valores posibles) y, en Vercel, consulta el repositorio cada 10 minutos y usa el archivo más nuevo y válido. No vuelve a ejecutar las redes en el servidor (PyTorch y los pesos superan el tamaño que admite una función de Vercel).
+3. **Capa 2 · motor agronómico (`agronomy_engine.py`).** Sobre la madrugada (01 a 06 h de Perú) calcula la mínima, el punto de rocío, el tipo de helada, el estado de cada cultivo, las mejores horas para fumigar y regar, el aviso, los recordatorios y el boletín. Los textos salen de plantillas y reglas (sin LLM): son auditables y no inventan datos.
+4. **Interfaz (`allpavoz/app/frontend`).** PWA sin build: Hoy, Sembrar, Dónde y Comunidad. Aporta la voz del teléfono (síntesis del navegador), el calendario `.ics`, el enlace a WhatsApp y la caché sin conexión. `app/main.py` (ChacraClima 3K) es el visor técnico del mismo modelo, que carga los 54 pesos en vivo.
 
 ## 6. Limitaciones y próximos pasos
 
-- **Limitaciones actuales:** El modelo fue entrenado con datos oficiales de febrero a junio de 2024 (época húmeda a inicio de seca); en eventos convectivos extremos o vientos muy locales de microquebrada menores a 3 km puede existir incertidumbre residual. La app no incluye aún medición en sitio de humedad de suelo.
-- **Próximos pasos:**
-  1. **Calibración post-proceso con estaciones SENAMHI** dentro de `app/motor_clima.py` (regla permitida solo en producto) para ajustar sesgos por piso altitudinal.
-  2. **Envío automatizado vía bot de WhatsApp / SMS** para juntas de regantes cuando un distrito entre en alerta roja.
-  3. **Audios cortos generados en Quechua Áncash** para agricultores con baja lectoescritura.
+**Limitaciones**
+- El modelo se entrenó con datos de febrero a junio de 2024 y su verdad de referencia es el WRF, no estaciones; en eventos convectivos o vientos de microquebrada menores de 3 km hay incertidumbre.
+- El pronóstico se actualiza cuando se genera un snapshot nuevo (no corre dentro de Vercel): sin uno de hoy, la app muestra el archivo con su fecha.
+- Los umbrales de daño (papa −2 °C, maíz −2 °C, quinua −3 °C, palta −1 °C) y las alturas de cada cultivo son valores de referencia, no calibrados en campo: la app es una guía y pide confirmar con el técnico agrario (INIA, AgroRural).
+- Los avisos de la Comunidad son de vecinos y no están verificados (sin cuentas, quien borre los datos del navegador puede avisar otra vez); en Vercel se guardan en el teléfono de cada visitante.
+- El quechua del boletín es referencial hasta que lo validen hablantes.
+- El archivo del 29 de noviembre trae una hora aislada y más fría a las 00 UTC cada día (fuera de la madrugada, sin efecto en los avisos); su origen está por revisar en la exportación del snapshot.
+
+**Próximos pasos**
+1. Calibrar el modelo con estaciones del SENAMHI y ajustar con datos de campo los umbrales por cultivo.
+2. Enviar el aviso por WhatsApp o SMS a las juntas de regantes cuando un distrito entre en alerta.
+3. Audios en quechua grabados y validados por hablantes de Áncash.
+4. Una base de datos para compartir los avisos de la comunidad entre agricultores, con verificación.
+5. Renovar el snapshot automáticamente cada mañana con una tarea programada.

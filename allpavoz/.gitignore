@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.vercel/
+.env
+app/backend/data/community.json
+.env.local
+.env*.local

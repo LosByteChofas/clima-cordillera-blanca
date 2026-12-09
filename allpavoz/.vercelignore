@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.git/
+node_modules/
+app/backend/data/community.json
+tests/
+docs/
+tools/

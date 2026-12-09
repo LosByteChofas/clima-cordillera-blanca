@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es-PE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AllpaVoz 3K | Pronóstico de heladas para el Callejón de Huaylas</title>
+<meta name="description" content="Pronóstico de heladas a 3 km de resolución y decisiones de siembra, fumigación y riego para agricultores del Callejón de Huaylas, Áncash.">
+<meta name="theme-color" content="#0B2A1E">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="assets/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="preload" href="assets/fonts/plus-jakarta-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/jurado.css">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+
+<nav class="modebar" aria-label="Modo de la aplicación">
+  <button type="button" id="mode-chacra" aria-pressed="true"><svg class="ic sm" aria-hidden="true"><use href="#i-sprout"/></svg>Modo Chacra</button>
+  <button type="button" id="mode-jurado" aria-pressed="false"><svg class="ic sm" aria-hidden="true"><use href="#i-scan-search"/></svg>Vista Jurado</button>
+</nav>
+
+<div class="stage" id="stage" data-mode="chacra">
+  <div class="device" id="device">
+    <div class="app" id="app">
+      <header class="topbar" id="topbar">
+        <button class="brand" type="button" id="brand" aria-label="AllpaVoz 3K, ir a Hoy">
+          <svg class="ic" aria-hidden="true"><use href="#i-logo"/></svg>
+          <span>AllpaVoz 3K</span>
+        </button>
+        <span class="chip chip--demo" id="chip-demo" hidden>Archivo</span>
+        <span class="chip chip--off" id="chip-off" hidden><svg class="ic sm" aria-hidden="true"><use href="#i-wifi-off"/></svg>Sin señal</span>
+        <button class="iconbtn" type="button" id="btn-jury" aria-label="Abrir Vista Jurado" title="Vista Jurado"><svg class="ic" aria-hidden="true"><use href="#i-scan-search"/></svg></button>
+      </header>
+
+      <div class="scroller" id="scroller">
+        <section class="hero" id="hero" data-compact="false" aria-label="Resumen">
+          <div class="hero__media" aria-hidden="true">
+            <div class="hero__fallback"><svg viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true"><path d="M0 200V120l50-50 40 40 60-80 55 70 45-40 70 90 80-60v110z" fill="#86EFAC"/></svg></div>
+            <div class="hero__poster"></div>
+            <video class="hero__video" id="hero-video" muted loop playsinline autoplay preload="auto" aria-hidden="true" tabindex="-1" poster="assets/laguna-poster.jpg"></video>
+          </div>
+          <div class="hero__shade" aria-hidden="true"></div>
+          <div id="hero-body" class="hero__body"></div>
+        </section>
+
+        <main id="main" tabindex="-1" class="content">
+          <div class="srcnote" id="srcnote" role="note" hidden></div>
+          <section class="view stack" id="view-hoy" aria-labelledby="t-hoy" data-view="hoy"><h1 class="sr" id="t-hoy">Hoy</h1></section>
+          <section class="view stack" id="view-sembrar" aria-labelledby="t-sembrar" data-view="sembrar" hidden><h1 class="sr" id="t-sembrar">Sembrar</h1></section>
+          <section class="view stack" id="view-mapa" aria-labelledby="t-mapa" data-view="mapa" hidden><h1 class="sr" id="t-mapa">Dónde sembrar</h1></section>
+          <section class="view stack" id="view-comunidad" aria-labelledby="t-comunidad" data-view="comunidad" hidden><h1 class="sr" id="t-comunidad">Comunidad</h1></section>
+        </main>
+      </div>
+
+      <div class="caption" id="caption" role="status" aria-live="polite">
+        <div class="caption__t">
+          <div class="caption__l" id="caption-label"></div>
+          <div class="caption__s" id="caption-text"></div>
+          <div class="caption__p" id="caption-prog"></div>
+        </div>
+        <button class="btn btn--white" type="button" id="caption-stop"><svg class="ic sm" aria-hidden="true"><use href="#i-square"/></svg>Detener</button>
+      </div>
+
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+      <nav class="tabbar" id="tabbar" role="tablist" aria-label="Secciones">
+        <button class="tab" role="tab" id="tab-hoy" data-tab="hoy" aria-selected="true" aria-controls="view-hoy"><svg class="ic" aria-hidden="true"><use href="#i-snowflake"/></svg>Hoy</button>
+        <button class="tab" role="tab" id="tab-sembrar" data-tab="sembrar" aria-selected="false" aria-controls="view-sembrar"><svg class="ic" aria-hidden="true"><use href="#i-sprout"/></svg>Sembrar</button>
+        <button class="tab" role="tab" id="tab-mapa" data-tab="mapa" aria-selected="false" aria-controls="view-mapa"><svg class="ic" aria-hidden="true"><use href="#i-mountain-snow"/></svg>Dónde</button>
+        <button class="tab" role="tab" id="tab-comunidad" data-tab="comunidad" aria-selected="false" aria-controls="view-comunidad"><svg class="ic" aria-hidden="true"><use href="#i-radio"/></svg>Comunidad</button>
+      </nav>
+
+      <div class="sheetwrap" id="sheetwrap"><div class="sheet__bd" id="sheet-bd"></div><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"></div></div>
+    </div>
+  </div>
+
+  <aside class="jury" id="jury" aria-label="Vista Jurado" hidden></aside>
+  <p class="stage-note" id="stage-note">Lo que ves a la izquierda es lo que usa el agricultor. Abre la Vista Jurado para ver cómo funciona por dentro.</p>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

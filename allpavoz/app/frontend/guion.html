@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es-PE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0B1220">
+<title>Guion del video | AllpaVoz 3K</title>
+<link rel="icon" href="assets/icon-192.png" type="image/png">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/guion.css">
+</head>
+<body class="gz">
+<a class="skip" href="#player">Saltar al guion</a>
+
+<header class="gz-top">
+  <div>
+    <h1>Guion del video</h1>
+    <p>AllpaVoz 3K · Los ByteChofas · máximo 5:00 · lee la frase resaltada</p>
+  </div>
+  <div class="gz-conn" id="conn" role="status" aria-live="polite">Buscando la app…</div>
+</header>
+
+<main class="gz-main">
+  <section class="gz-player" id="player" aria-label="Teleprompter" tabindex="-1">
+    <div class="gz-clockrow">
+      <div class="gz-clock" aria-live="off"><span id="clk">0:00</span><small> / <span id="tot">4:30</span></small></div>
+      <span class="gz-badge" id="warn"></span>
+    </div>
+    <div class="gz-bar" id="bar" aria-hidden="true"></div>
+
+    <div class="gz-ctl" role="group" aria-label="Controles">
+      <button type="button" class="gz-btn gz-btn--go" id="b-go">Empezar</button>
+      <button type="button" class="gz-btn" id="b-prev" title="Paso anterior (←)">⏮ Anterior</button>
+      <button type="button" class="gz-btn" id="b-next" title="Paso siguiente (→)">Siguiente ⏭</button>
+      <button type="button" class="gz-btn" id="b-reset" title="Volver al inicio (R)">↺ Reiniciar</button>
+    </div>
+    <div class="gz-opts">
+      <button type="button" class="gz-btn gz-btn--app" id="b-open">Abrir la app (ventana para grabar)</button>
+      <label class="gz-fld">Ritmo
+        <select id="ritmo"><option value="lento">Lento</option><option value="normal" selected>Normal</option><option value="rapido">Rápido</option></select>
+      </label>
+      <label class="gz-fld gz-chk"><input type="checkbox" id="auto" checked> La app se mueve sola</label>
+      <span class="gz-fld">Texto
+        <button type="button" class="gz-btn gz-btn--sm" id="b-sm" aria-label="Texto más pequeño">A−</button>
+        <button type="button" class="gz-btn gz-btn--sm" id="b-lg" aria-label="Texto más grande">A+</button>
+      </span>
+    </div>
+
+    <article class="gz-card" id="card" aria-live="off"></article>
+    <p class="gz-next" id="next"></p>
+  </section>
+
+  <aside class="gz-side" aria-label="Listas">
+    <section class="gz-list" id="l-antes"><h2>Antes de grabar</h2><ul></ul></section>
+    <section class="gz-list" id="l-despues"><h2>Después de grabar</h2><ul></ul></section>
+    <p class="gz-keys">Teclas: <kbd>Espacio</kbd> empezar o pausar · <kbd>→</kbd> siguiente paso · <kbd>←</kbd> paso anterior · <kbd>R</kbd> reiniciar</p>
+  </aside>
+</main>
+
+<div class="gz-count" id="count" hidden aria-live="assertive"></div>
+<script type="module" src="js/guion.js"></script>
+</body>
+</html>

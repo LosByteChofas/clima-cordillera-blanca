@@ -1,0 +1,44 @@
+/* AllpaVoz 3K - tokens y base. Una sola familia (Plus Jakarta Sans), cuerpo >= 16 px, line-height 1.5. */
+@font-face{font-family:"Plus Jakarta Sans";font-weight:400;font-style:normal;font-display:swap;src:url(../assets/fonts/plus-jakarta-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-weight:500;font-style:normal;font-display:swap;src:url(../assets/fonts/plus-jakarta-sans-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-weight:600;font-style:normal;font-display:swap;src:url(../assets/fonts/plus-jakarta-sans-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-weight:700;font-style:normal;font-display:swap;src:url(../assets/fonts/plus-jakarta-sans-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-weight:800;font-style:normal;font-display:swap;src:url(../assets/fonts/plus-jakarta-sans-latin-800-normal.woff2) format("woff2")}
+
+:root{
+  --font:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  /* superficies (60 %) */
+  --bg:#F8FAFC; --page:#E9EEF3; --card:#FFFFFF; --line:#E2E8F0; --line-2:#CBD5E1;
+  /* tinta: todos >= 7:1 sobre blanco salvo --ink-3 (>= 7.5:1) */
+  --ink:#0F172A; --ink-2:#334155; --ink-3:#475569;
+  /* acentos (10 %) y estados (30 % de uso en tarjetas) */
+  --green:#15803D; --green-d:#14532D; --green-bg:#DCFCE7; --green-line:#86EFAC;
+  --amber:#B45309; --amber-d:#78350F; --amber-bg:#FEF3C7; --amber-line:#FCD34D;
+  --red:#B91C1C;   --red-d:#7F1D1D;   --red-bg:#FEE2E2;   --red-line:#FCA5A5;
+  --blue:#1D4ED8;  --blue-bg:#DBEAFE;
+  --chart-line:#2A78D6; --chart-fill:rgba(42,120,214,.10);
+  --hero-ink:#FFFFFF;
+  --r-sm:10px; --r:16px; --r-lg:22px; --tap:48px;
+  --shadow:0 1px 2px rgba(15,23,42,.06),0 6px 18px rgba(15,23,42,.07);
+  --shadow-lg:0 24px 60px -12px rgba(15,23,42,.35),0 8px 20px rgba(15,23,42,.18);
+  --ring:0 0 0 3px #fff,0 0 0 6px var(--blue);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{height:100%}
+body{margin:0;background:var(--page);color:var(--ink);font:400 16px/1.5 var(--font);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+h1,h2,h3,p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+ul{margin:0;padding:0;list-style:none}
+[hidden]{display:none!important}
+a{color:var(--blue)}
+:focus{outline:none}
+:focus-visible{box-shadow:var(--ring);border-radius:8px}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:fixed;left:8px;top:-60px;z-index:200;background:#fff;color:var(--ink);padding:12px 16px;border-radius:10px;font-weight:700}
+.skip:focus{top:8px}
+.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ic.sm{width:20px;height:20px}.ic.lg{width:32px;height:32px}
+.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
