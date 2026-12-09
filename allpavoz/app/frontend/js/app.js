@@ -206,7 +206,7 @@ async function draw(tab) {
     $("#btn-pb-map", el)?.addEventListener("click", () => setTab("mapa"));
   } else if (tab === "mapa") {
     const t = state.data.topo;
-    renderMapa(el, t, { ...state.loc, district_cell: district()?.cell }, state.data.sowing?.crop?.name || (state.crops.find((c) => c.id === cropId())?.name || ""), {
+    renderMapa(el, t, { ...(state.loc || locFallback()), district_cell: district()?.cell }, state.data.sowing?.crop?.name || (state.crops.find((c) => c.id === cropId())?.name || ""), {
       offline: state.offline, at: net.stamp, places: state.districts.map((d) => ({ cell: d.cell, name: d.name })),
       onChange: async (reload) => { if (reload) { state.data.topo = null; } dirty.add("mapa"); await show("mapa"); },
       onUse: async (cell) => {
@@ -219,7 +219,7 @@ async function draw(tab) {
       },
     });
   } else if (tab === "comunidad") {
-    renderComunidad(el, { bulletin: state.data.bulletin, community: state.data.community, lang: state.lang, queued: queue.all().length, mine: lastVote() }, state.loc, {
+    renderComunidad(el, { bulletin: state.data.bulletin, community: state.data.community, lang: state.lang, queued: queue.all().length, mine: lastVote() }, state.loc || locFallback() || {}, {
       offline: state.offline, at: net.stamp,
       onConfirm: confirm, onLang: (l) => { state.lang = l; save(); draw("comunidad"); },
       onListen: (sents, lang) => speakBulletin(sents, lang),
