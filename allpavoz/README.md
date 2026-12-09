@@ -1,7 +1,7 @@
 # AllpaVoz 3K · alertas de helada y labores de campo · Callejón de Huaylas
 
 App para el agricultor, pensada para el celular: dice **si va a helar** (y de qué tipo), **qué cultivos quedan protegidos**, **cuándo sembrar**,
-**dónde sembrar**, **cuándo fumigar o regar**, y arma un **boletín para la radio** en castellano y quechua. Se instala como app (PWA) y abre sin señal.
+**dónde sembrar**, **cuándo fumigar o regar**, y arma un **boletín para la radio** en castellano y quechua. Está publicada en https://allpavoz.vercel.app. Se instala como app (PWA) y abre sin señal.
 La **Vista Jurado** (`/#jurado`) enseña cómo piensa por dentro, sin maquillaje.
 
 ## Qué hay en cada pantalla
