@@ -7,7 +7,7 @@ Proyecto del equipo **Los ByteChofas** para el Hackathon IA PUCP 2026.
 | | |
 |---|---|
 | **La app, en línea** | https://allpavoz.vercel.app |
-| **Video (máximo 5 min)** | [PEGAR ENLACE PÚBLICO DEL VIDEO] |
+| **Video (máximo 5 min)** | https://www.youtube.com/watch?v=0R0m6fW8W-s |
 | **Reporte del producto** | [REPORTE_PRODUCTO.md](REPORTE_PRODUCTO.md) |
 | **Modelo que usa la app** | `v5_v3`: 54 redes neuronales. Es la submission `submission_v5_v3.csv`, **0.51879** en el leaderboard público de Kaggle |
 | **Integrantes** | Edwin Piero Badillo Castillo, Diego Rodolfo Miranda Falcon, Alvaro Matias Salazar Zapata, Diego Alejandro Sotelo Atuncar |

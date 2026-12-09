@@ -2,7 +2,7 @@
 
 **Integrantes:** Edwin Piero Badillo Castillo, Diego Rodolfo Miranda Falcon, Alvaro Matias Salazar Zapata, Diego Alejandro Sotelo Atuncar
 **Producto:** **AllpaVoz 3K** — alertas de helada y labores de campo para el Callejón de Huaylas · https://allpavoz.vercel.app (código en `allpavoz/`; también se ejecuta en local, ver [README.md](README.md))
-**Video pitch:** [PEGAR ENLACE PÚBLICO DEL VIDEO]
+**Video pitch:** https://www.youtube.com/watch?v=0R0m6fW8W-s
 
 ---
 
