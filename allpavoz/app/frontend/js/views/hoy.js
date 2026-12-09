@@ -30,10 +30,10 @@ function remindersCard(list) {
   if (!list.length) return "";
   return `<section class="card" id="sec-rem" aria-labelledby="h-rem">
     <div class="card__head"><h2 id="h-rem">${icon("bell")}Recordatorios</h2></div>
-    <p class="small muted" style="margin-bottom:10px">Se guardan en el calendario de tu teléfono y suenan a su hora. No hace falta tener la app abierta.</p>
+    <p class="small muted" style="margin-bottom:10px">Toca Agregar y se abre tu calendario con el recordatorio listo: ahí eliges en cuál guardarlo. El aviso suena como lo tengas configurado en tu calendario.</p>
     <ul class="rems">${list.map((r) => `<li class="rem"><div><b>${esc(cap(r.title.replace(/^AllpaVoz:\s*/, "")))}</b><span>${icon("clock", "sm")}${esc(whenText(r.start_utc))}</span></div>
       <button class="btn btn--ghost" type="button" data-rem="${esc(r.id)}" aria-label="Agregar al calendario: ${esc(r.title.replace(/^AllpaVoz:\s*/, ""))}">${icon("calendar-plus", "sm")}Agregar</button></li>`).join("")}</ul>
-    <button class="btn btn--primary btn--block" type="button" id="btn-rem-all" style="margin-top:12px">${icon("calendar-plus", "sm")}Recordarme todo</button>
+    <button class="btn btn--primary btn--block" type="button" id="btn-rem-all" style="margin-top:12px">${icon("calendar-plus", "sm")}Agregar todos (archivo)</button>
   </section>`;
 }
 

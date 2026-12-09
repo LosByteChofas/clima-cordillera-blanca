@@ -7,7 +7,7 @@ import { heroHoy, renderHoy } from "./views/hoy.js";
 import { heroSimple, renderSembrar } from "./views/sembrar.js";
 import { renderMapa, mapUI } from "./views/mapa.js";
 import { renderComunidad } from "./views/comunidad.js";
-import { downloadICS } from "./reminders.js";
+import { downloadICS, googleCalendarURL } from "./reminders.js";
 import { initInstall } from "./install.js";
 import { skeleton, errorBox } from "./views/common.js";
 
@@ -306,8 +306,13 @@ async function shareAviso(h) {
 function remindMe(list, h) {
   if (!list.length) return toast("No hay recordatorios pendientes para agregar.");
   Audio.unlock(); Audio.tone("confirm");
-  downloadICS(list, { place: h.location?.district || state.loc?.district || "", name: list.length === 1 ? `recordatorio-${list[0].id}` : "recordatorios-allpavoz" });
-  toast(list.length === 1 ? "Listo: ábrelo para guardarlo en tu calendario." : `Listo: ${list.length} recordatorios. Ábrelos para guardarlos en tu calendario.`, 4600);
+  const place = h.location?.district || state.loc?.district || "";
+  if (list.length === 1) {
+    window.open(googleCalendarURL(list[0], { place }), "_blank", "noopener");
+    return toast("Se abrió tu calendario con el recordatorio listo. Elige el calendario y toca Guardar.", 4600);
+  }
+  downloadICS(list, { place, name: "recordatorios-allpavoz" });
+  toast(`Listo: ${list.length} recordatorios en un archivo. Ábrelo para guardarlos en tu calendario.`, 4600);
 }
 async function pickCrop(id) {
   Audio.tone("tap");

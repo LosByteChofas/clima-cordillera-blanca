@@ -62,7 +62,7 @@ Teclas del teleprompter: Espacio = empezar o pausar · → siguiente paso · ←
 >
 > Después, qué hacer y a qué hora,
 >
-> con recordatorios para el calendario del teléfono, que suenan aunque la app esté cerrada.
+> con recordatorios que se abren en tu calendario, listos para guardar.
 >
 > Más abajo, la temperatura hora por hora,
 >

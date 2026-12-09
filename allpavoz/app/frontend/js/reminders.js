@@ -1,4 +1,5 @@
-// Recordatorios para el calendario del celular: un archivo .ics con alarma. Se arma en el teléfono; no se envía nada.
+// Recordatorios para el calendario del celular. Uno solo: abre Google Calendar con el evento listo (ahí se elige el calendario).
+// Varios: un archivo .ics con alarma para Apple, Outlook u otros. Todo se arma en el teléfono; no se envía nada.
 import { peruParts } from "./util.js";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -30,6 +31,11 @@ export function buildICS(reminders, { place = "", now = new Date() } = {}) {
   }
   L.push("END:VCALENDAR");
   return L.map(fold).join("\r\n") + "\r\n";
+}
+
+export function googleCalendarURL(r, { place = "" } = {}) {
+  const st = new Date(r.start_utc), en = new Date(st.getTime() + (r.minutes || 30) * 60000), e = encodeURIComponent;
+  return "https://calendar.google.com/calendar/render?action=TEMPLATE" + `&text=${e(r.title)}&dates=${stamp(st)}/${stamp(en)}&details=${e(r.detail || "")}` + (place ? `&location=${e(place)}` : "");
 }
 
 export function downloadICS(reminders, { place, name = "recordatorios-allpavoz" } = {}) {

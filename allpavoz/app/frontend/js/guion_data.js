@@ -44,7 +44,7 @@ export const PASOS = [
       { pausa: 21, nota: "La app habla el aviso completo: calla hasta que termine.", do: ["listen:#btn-listen:24:99"] },
       { t: "Si es helada negra, la que no deja escarcha y es la más difícil de notar, la app lo avisa antes de que ocurra.", do: ["stopvoice", "scroll:?.alert"] },
       { t: "Después, qué hacer y a qué hora,", do: ["scroll:#sec-todo"] },
-      { t: "con recordatorios para el calendario del teléfono, que suenan aunque la app esté cerrada.", do: ["scroll:?#sec-rem"] },
+      { t: "con recordatorios que se abren en tu calendario, listos para guardar.", do: ["scroll:?#sec-rem"] },
       { t: "Más abajo, la temperatura hora por hora,", do: ["scroll:#h-noche"] },
       { t: "y cada cultivo con su propio límite de daño: unos en riesgo, otros con cuidado.", do: ["scroll:#h-crops"] },
     ],
